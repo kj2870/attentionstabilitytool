@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 152" width="900" height="152" role="img" aria-labelledby="title desc">
+<title id="title">Session timing</title>
+<desc id="desc">An 11-minute session with five one-minute gaze rounds separated by four 12-second breaks.</desc>
+<rect x="0" y="0" width="900" height="152" rx="16" fill="#17171b"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="32" y="67" width="36" height="34" rx="4" fill="#a8a3b9"/>
+<rect x="70" y="67" width="120" height="34" rx="4" fill="#d6c6ee"/>
+<rect x="192" y="67" width="150" height="34" rx="4" fill="#85d6cd"/>
+<rect x="344" y="67" width="74" height="34" rx="4" fill="#ffb65f"/>
+<text x="381" y="90" text-anchor="middle" font-size="17" font-weight="700" fill="#322316">60s</text>
+<rect x="420" y="67" width="13" height="34" rx="4" fill="#79614d"/>
+<rect x="435" y="67" width="74" height="34" rx="4" fill="#ffb65f"/>
+<text x="472" y="90" text-anchor="middle" font-size="17" font-weight="700" fill="#322316">60s</text>
+<rect x="511" y="67" width="13" height="34" rx="4" fill="#79614d"/>
+<rect x="526" y="67" width="74" height="34" rx="4" fill="#ffb65f"/>
+<text x="563" y="90" text-anchor="middle" font-size="17" font-weight="700" fill="#322316">60s</text>
+<rect x="602" y="67" width="13" height="34" rx="4" fill="#79614d"/>
+<rect x="617" y="67" width="74" height="34" rx="4" fill="#ffb65f"/>
+<text x="654" y="90" text-anchor="middle" font-size="17" font-weight="700" fill="#322316">60s</text>
+<rect x="693" y="67" width="13" height="34" rx="4" fill="#79614d"/>
+<rect x="708" y="67" width="74" height="34" rx="4" fill="#ffb65f"/>
+<text x="745" y="90" text-anchor="middle" font-size="17" font-weight="700" fill="#322316">60s</text>
+<rect x="784" y="67" width="82" height="34" rx="4" fill="#a8a3b9"/>
+<text x="32" y="32" text-anchor="start" font-size="19" font-weight="700" fill="#a8a3b9">Settle</text>
+<text x="130" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#d6c6ee">Relax</text>
+<text x="267" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#85d6cd">Breathe</text>
+<text x="575" y="32" text-anchor="middle" font-size="19" font-weight="700" fill="#ffb65f">5 gaze rounds</text>
+<text x="866" y="32" text-anchor="end" font-size="19" font-weight="700" fill="#a8a3b9">Rest</text>
+<path d="M32 106L32 113" stroke="#69646c" stroke-width="1.5"/>
+<text x="32" y="135" text-anchor="start" font-size="16" font-weight="400" fill="#c9c4c1">0:00</text>
+<path d="M192 106L192 113" stroke="#69646c" stroke-width="1.5"/>
+<text x="192" y="135" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">2:06</text>
+<path d="M344 106L344 113" stroke="#69646c" stroke-width="1.5"/>
+<text x="344" y="135" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">4:06</text>
+<path d="M784 106L784 113" stroke="#69646c" stroke-width="1.5"/>
+<text x="784" y="135" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">9:54</text>
+<path d="M868 106L868 113" stroke="#69646c" stroke-width="1.5"/>
+<text x="868" y="135" text-anchor="end" font-size="16" font-weight="400" fill="#c9c4c1">11:00</text>
+<text x="32" y="55" text-anchor="start" font-size="16" font-weight="400" fill="#c9c4c1">30s</text>
+<text x="130" y="55" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">1m 36s</text>
+<text x="267" y="55" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">2m</text>
+<text x="575" y="55" text-anchor="middle" font-size="16" font-weight="400" fill="#c9c4c1">12s with eyes closed between rounds</text>
+<text x="866" y="55" text-anchor="end" font-size="16" font-weight="400" fill="#c9c4c1">1m 06s</text>
+</g>
+</svg>
