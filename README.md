@@ -39,28 +39,3 @@ A steady second adds one to both the current streak and the total. A missed seco
 In this example, the longest streak is **7 seconds** and total steady time is **13 of 15 seconds**. A blink can break a streak while you’re concentrating, and your mind can wander while your eyes stay still. Gaze alone can’t tell you how focused you were.
 
 Video stays on your device. Drishti [saves session records](src/lib/storage.ts) locally and syncs them to Supabase. The developer can see those records, including the per-second gaze samples and any notes you add.
-
-<details>
-<summary><strong>Run locally</strong></summary>
-
-Use Node.js 22.12+ and a fresh Supabase project.
-
-1. Run [the schema](scripts/supabase-schema-v4.sql) in the Supabase SQL editor. **It drops and recreates the sessions and profiles tables.**
-2. Enable Google sign-in in Supabase and allow redirects to `http://localhost:5173/`.
-3. Copy [`config/.env.example`](config/.env.example) to `.env.local` in the project root and fill in your Supabase URL and anon key.
-
-```sh
-npm ci
-npm run dev
-```
-
-Run `npm test` for session timing and streak tests, `npm run lint` for linting and `npm run build` for a production build.
-
-</details>
-
-<details>
-<summary><strong>License</strong></summary>
-
-All rights reserved for the application code. Mukta uses the [SIL Open Font License](src/assets/fonts/Mukta-OFL.txt). Samarkan is shareware from Titivillus Foundry. The $7.50 registration for continued use is unpaid.
-
-</details>
