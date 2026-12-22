@@ -1,4 +1,4 @@
-// One-shot script to generate PWA icons from public/favicon.svg.
+// One-shot script to generate PWA icons from app/public/favicon.svg.
 // Run with: node scripts/generate-icons.mjs
 import sharp from "sharp";
 import { readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const root = join(__dirname, "..");
+const root = join(__dirname, "..", "app");
 const svgPath = join(root, "public", "favicon.svg");
 const svgBuffer = readFileSync(svgPath);
 
@@ -52,4 +52,4 @@ await Promise.all([
     .then(() => console.log(`✓ icon-maskable.png (${maskableSize}×${maskableSize}, padded)`)),
 ]);
 
-console.log("\nAll icons generated in public/");
+console.log("\nAll icons generated in app/public/");

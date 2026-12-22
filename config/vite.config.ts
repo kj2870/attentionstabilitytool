@@ -4,6 +4,8 @@ import { VitePWA } from "vite-plugin-pwa";
 
 // https://vite.dev/config/
 export default defineConfig({
+  root: "app",
+  envDir: "..",
   plugins: [
     react(),
     VitePWA({
@@ -62,6 +64,8 @@ export default defineConfig({
     }),
   ],
   build: {
+    outDir: "../dist",
+    emptyOutDir: true,
     rollupOptions: {
       output: {
         // Split heavy vendor deps so the landing page TTI isn't blocked by

@@ -17,4 +17,4 @@ Run `npm test` for session timing and streak tests, `npm run lint` for linting a
 
 ## License
 
-All rights reserved for the application code. Mukta uses the [SIL Open Font License](../src/assets/fonts/Mukta-OFL.txt). Samarkan is shareware from Titivillus Foundry. The $7.50 registration for continued use is unpaid.
+All rights reserved for the application code. Mukta uses the [SIL Open Font License](../app/src/assets/fonts/Mukta-OFL.txt). Samarkan is shareware from Titivillus Foundry. The $7.50 registration for continued use is unpaid.
