@@ -11,15 +11,15 @@ Drishti is an 11-minute attention exercise built around candle gazing (*trataka*
 
 ## The session
 
-You relax eight muscle groups, then take ten paced breaths (four seconds in, eight out). The [session](src/lib/sessionScript.ts) includes five minutes of flame gazing. Your streak pauses during the 12-second breaks between rounds.
+You relax eight muscle groups, then take ten paced breaths (four seconds in, eight out). The [session](app/src/lib/sessionScript.ts) includes five minutes of flame gazing. Your streak pauses during the 12-second breaks between rounds.
 
 ![The session starts with 30 seconds to settle, 96 seconds of muscle relaxation and two minutes of breathing. Five 60-second gaze rounds with 12-second breaks start at 4:06. The final rest lasts 66 seconds.](docs/charts/session.svg)
 
 ## How gaze tracking works
 
-[MediaPipe Face Landmarker](src/lib/faceLandmarks.ts) runs in your browser. Before the session, Drishti uses the median iris position and head angle from 90 usable frames as your baseline. If you start sooner, it uses samples from the opening 30 seconds when available.
+[MediaPipe Face Landmarker](app/src/lib/faceLandmarks.ts) runs in your browser. Before the session, Drishti uses the median iris position and head angle from 90 usable frames as your baseline. If you start sooner, it uses samples from the opening 30 seconds when available.
 
-Once a second during each gaze round, [Drishti checks](src/pages/SessionPage.tsx) whether your gaze is steady.
+Once a second during each gaze round, [Drishti checks](app/src/pages/SessionPage.tsx) whether your gaze is steady.
 
 | Signal | What counts as steady |
 | --- | --- |
@@ -38,4 +38,4 @@ A steady second adds one to both the current streak and the total. A missed seco
 
 In this example, the longest streak is **7 seconds** and total steady time is **13 of 15 seconds**. A blink can break a streak while you’re concentrating, and your mind can wander while your eyes stay still. Gaze alone can’t tell you how focused you were.
 
-Video stays on your device. Drishti [saves session records](src/lib/storage.ts) locally and syncs them to Supabase. The developer can see those records, including the per-second gaze samples and any notes you add.
+Video stays on your device. Drishti [saves session records](app/src/lib/storage.ts) locally and syncs them to Supabase. The developer can see those records, including the per-second gaze samples and any notes you add.

@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts"],
+    include: ["app/src/**/*.test.ts"],
     // storage.ts imports the Supabase client, which throws without env vars.
     // Tests never hit the network — these are placeholders.
     env: {
