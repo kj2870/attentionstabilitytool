@@ -1,19 +1,6 @@
--- =============================================================================
--- Drishti — Supabase schema (clean start)
--- Run this once in the Supabase dashboard → SQL Editor → New query.
--- Replaces all prior schema/migration files.
---
--- What this creates:
---   - public.sessions  (one row per completed sit)
---   - public.profiles  (one row per signed-in user — username lookup)
---   - Row-level security so users only see/edit their own data
---   - Auto-create trigger so a profile row is made on every Google signup
---   - Indexes for fast per-user history queries
--- =============================================================================
+-- Drishti setup for an empty Supabase project.
+-- WARNING: This drops the sessions and profiles tables and their data.
 
--- ---------------------------------------------------------------------------
--- Clean slate. Safe to run even if these objects don't exist.
--- ---------------------------------------------------------------------------
 drop trigger if exists on_auth_user_created on auth.users;
 drop function if exists public.handle_new_user();
 drop table if exists public.sessions cascade;
@@ -120,31 +107,3 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
-
-
--- =============================================================================
--- Done. After running:
---   1. Verify the schema:
---        select column_name, data_type, is_nullable
---        from information_schema.columns
---        where table_schema = 'public' and table_name = 'sessions'
---        order by ordinal_position;
---
---   2. Sign into the app — a profile row should appear in public.profiles.
---
---   3. Complete a sit — a row should appear in public.sessions.
---
---   4. See sits with usernames in one view:
---        select p.username, s.date, s.duration_min, s.longest_gaze_sec,
---               s.blink_rate_during_gaze, s.feeling, s.note
---        from sessions s
---        join profiles p on p.id = s.user_id
---        order by s.created_at desc;
---
---   5. Just feedback notes:
---        select p.username, s.created_at, s.feeling, s.longest_gaze_sec, s.note
---        from sessions s
---        join profiles p on p.id = s.user_id
---        where s.note is not null and trim(s.note) <> ''
---        order by s.created_at desc;
--- =============================================================================

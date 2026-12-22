@@ -16,8 +16,10 @@ dist-ssr
 .env
 .env.production
 
-# Claude Code worktrees (local tooling, not source)
-.claude/worktrees/
+# Local tools and generated code maps
+.claude/
+CLAUDE.md
+graphify-out/
 
 # Editor directories and files
 .vscode/*
@@ -30,14 +32,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# graphify local cache — regenerated on every run, pure churn in diffs
-graphify-out/cache/
-
-# Jupyter scratch (analysis notebooks are fine; untitled scratch + checkpoints are not)
+# Jupyter scratch files
 .ipynb_checkpoints/
 Untitled*.ipynb
 
-# Research / study notes — kept locally, not part of the public repo
+# Unpublished research notes
 study-design.md
 algorithm-overview.md
 protocol-and-questions.md
