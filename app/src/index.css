@@ -475,7 +475,7 @@ nav a:active {
 
 .practice-home__diya {
   display: block;
-  width: min(100%, clamp(380px, 60vh, 510px));
+  width: min(100%, clamp(400px, 58vh, 550px));
   height: auto;
 }
 
@@ -626,7 +626,7 @@ button.button-outline:not(:disabled):active {
 }
 .instructions-list li {
   display: grid;
-  grid-template-columns: 27px minmax(0, 1fr) 120px;
+  grid-template-columns: 27px minmax(0, 1fr) 156px;
   gap: 0 16px;
   align-items: start;
   padding-block: 13px;
@@ -638,7 +638,7 @@ button.button-outline:not(:disabled):active {
 }
 .step-copy p { margin-top: 4px; }
 .instructions-list img {
-  width: 120px;
+  width: 156px;
   height: auto;
   max-width: 100%;
   align-self: center;
@@ -666,3 +666,5 @@ button.button-outline:not(:disabled):active {
   padding-top: 24px;
 }
 .privacy-account button { margin-top: 14px; }
+
+.practice-home__diya { object-fit: contain; object-position: center; }

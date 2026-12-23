@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import brassDiya from "../assets/brass-diya.svg";
+import brassDiya from "../assets/brass-diya.webp";
 import { RESEARCH_MODE } from "../lib/presentationMode";
 
 function playThresholdSound() {

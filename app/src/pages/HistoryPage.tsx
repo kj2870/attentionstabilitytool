@@ -39,36 +39,6 @@ function SmallFlame({ size = 16, opacity = 1 }: { size?: number; opacity?: numbe
 }
 
 // ---------------------------------------------------------------------------
-// Mandala Ring geometry
-// ---------------------------------------------------------------------------
-const N = 48;
-const R_OUT = 230;
-const R_IN = 178;
-const GAP_DEG = 1.6;
-
-function polar(r: number, deg: number): [number, number] {
-  const a = ((deg - 90) * Math.PI) / 180;
-  return [r * Math.cos(a), r * Math.sin(a)];
-}
-
-function segmentPath(i: number): string {
-  const step = 360 / N;
-  const start = i * step + GAP_DEG / 2;
-  const end = (i + 1) * step - GAP_DEG / 2;
-  const [x1, y1] = polar(R_OUT, start);
-  const [x2, y2] = polar(R_OUT, end);
-  const [x3, y3] = polar(R_IN, end);
-  const [x4, y4] = polar(R_IN, start);
-  const large = end - start > 180 ? 1 : 0;
-  return [
-    `M ${x1.toFixed(2)} ${y1.toFixed(2)}`,
-    `A ${R_OUT} ${R_OUT} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
-    `L ${x3.toFixed(2)} ${y3.toFixed(2)}`,
-    `A ${R_IN} ${R_IN} 0 ${large} 0 ${x4.toFixed(2)} ${y4.toFixed(2)}`,
-    "Z",
-  ].join(" ");
-}
-
 function buildDaySessions(history: SessionRecord[]): SessionRecord[] {
   const byDay = new Map<string, SessionRecord>();
   for (const record of history) {
@@ -607,125 +577,6 @@ function SessionDetail({ session, dayNumber }: { session: SessionRecord; dayNumb
 }
 
 // ---------------------------------------------------------------------------
-// Mandala Ring with clickable segments
-// ---------------------------------------------------------------------------
-function MandalaRing({
-  history,
-  selectedDay,
-  onSelect,
-}: {
-  history: SessionRecord[];
-  selectedDay: number | null;
-  onSelect: (dayIndex: number) => void;
-}) {
-  const day = getMandalaDay(history);
-  const complete = day >= 48;
-
-  return (
-    <div
-      style={{
-        position: "relative",
-        width: "100%",
-        maxWidth: "min(320px, 70vw)",
-        margin: "0 auto",
-        aspectRatio: "1 / 1",
-      }}
-    >
-      <svg
-        viewBox="-260 -260 520 520"
-        style={{ width: "100%", height: "100%", display: "block" }}
-        aria-label={`Mandala progress: ${day} of 48 days`}
-      >
-        <defs>
-          <filter id="seg-glow">
-            <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-
-        {Array.from({ length: N }, (_, i) => {
-          const on = i < day;
-          const isLast = i === day - 1;
-          const isSelected = selectedDay === i;
-          return (
-            <path
-              key={i}
-              d={segmentPath(i)}
-              onClick={() => on && onSelect(i)}
-              style={{
-                fill: on
-                  ? isSelected
-                    ? "#fff4c9"
-                    : "#ffb347"
-                  : "rgba(255,255,255,0.04)",
-                opacity: on ? (complete ? 1 : 0.55 + (i / day) * 0.45) : 1,
-                transition: "fill 0.3s ease, opacity 0.3s ease",
-                filter: isLast && !complete && !isSelected ? "url(#seg-glow)" : "none",
-                cursor: on ? "pointer" : "default",
-              }}
-            />
-          );
-        })}
-
-        <line
-          x1="0"
-          y1={-(R_OUT + 8)}
-          x2="0"
-          y2={-(R_OUT + 18)}
-          stroke="rgba(255,179,71,0.3)"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-
-        <text
-          x="0"
-          y="-10"
-          textAnchor="middle"
-          fill="rgba(245, 233, 218, 0.92)"
-          fontSize="78"
-          fontFamily="'Playfair Display', Georgia, serif"
-          fontWeight="400"
-        >
-          {day}
-        </text>
-        <text
-          x="0"
-          y="42"
-          textAnchor="middle"
-          fill="rgba(245, 233, 218, 0.4)"
-          fontSize="18"
-          letterSpacing="6"
-        >
-          / 48
-        </text>
-
-        {complete && (
-          <circle
-            cx="0"
-            cy="0"
-            r={R_OUT + 18}
-            fill="none"
-            stroke="rgba(255,179,71,0.25)"
-            strokeWidth="2"
-          >
-            <animate
-              attributeName="r"
-              values={`${R_OUT + 14};${R_OUT + 28};${R_OUT + 14}`}
-              dur="3s"
-              repeatCount="indefinite"
-            />
-            <animate attributeName="opacity" values="0.3;0;0.3" dur="3s" repeatCount="indefinite" />
-          </circle>
-        )}
-      </svg>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Main Page — two columns: data (left) · mandala (right).
 // ---------------------------------------------------------------------------
 export default function HistoryPage() {
@@ -818,6 +669,26 @@ export default function HistoryPage() {
             transparent 100%
           );
         }
+        .record-growth-label {
+          margin-bottom: 12px;
+          text-align: center;
+          color: #e8d7bd;
+          font-size: 16px;
+          font-variant-numeric: tabular-nums;
+        }
+        .record-growth-art {
+          display: block;
+          width: 100%;
+          height: auto;
+          border-radius: 8px;
+        }
+        .record-previous-days { margin-top: 20px; color: #e8d7bd; }
+        .record-previous-days summary { cursor: pointer; padding: 8px 0; }
+        .record-previous-days summary:focus-visible { outline: 2px solid #edc386; }
+        .record-day-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .record-day-list button { border: 1px solid #70604a; border-radius: 5px; padding: 8px; background: transparent; color: #e8d7bd; }
+        .record-day-list button[aria-pressed="true"] { border-color: #edc386; background: #352b1d; }
+        .record-day-list button:focus-visible { outline: 2px solid #edc386; outline-offset: 2px; }
         .record-grid__mandala {
           flex: 1 1 340px;
           min-width: 0;
@@ -844,7 +715,7 @@ export default function HistoryPage() {
               margin: 0,
             }}
           >
-            Complete your first sit to begin the mandala.
+            Complete your first sit to begin the artwork.
           </p>
         </div>
       ) : (
@@ -877,7 +748,7 @@ export default function HistoryPage() {
               <TrendChart
                 values={blinkRateTrend}
                 unitLabel="/min"
-                hint="lower is calmer"
+                hint="blinks per minute"
                 emptyText="appears after your next sit with the camera on"
               />
             </section>
@@ -886,32 +757,32 @@ export default function HistoryPage() {
           {/* ------------- Divider ------------- */}
           <div className="record-grid__divider" aria-hidden />
 
-          {/* ------------- Right column: the mandala ------------- */}
-          <div className="record-grid__mandala">
-            <SectionHeading label="the 48-day arc" />
-            <MandalaRing
-              history={history}
-              selectedDay={selectedDay}
-              onSelect={(i) => setSelectedDay((prev) => (prev === i ? null : i))}
+          <section className="record-grid__mandala" aria-label="Your 48 days of growth">
+            <div className="record-growth-label">Day {getMandalaDay(history)} of 48</div>
+            <img
+              className="record-growth-art"
+              src={`/record/day-${String(Math.max(1, getMandalaDay(history))).padStart(2, "0")}.svg`}
+              width={1440}
+              height={900}
+              alt={`Your practice growing, day ${getMandalaDay(history)} of 48`}
             />
-
-            {selectedSession ? (
-              <SessionDetail session={selectedSession} dayNumber={selectedDay! + 1} />
-            ) : (
-              <div
-                style={{
-                  marginTop: "20px",
-                  textAlign: "center",
-                  fontSize: "11px",
-                  letterSpacing: "0.16em",
-                  textTransform: "uppercase",
-                  color: "rgba(245, 233, 218, 0.3)",
-                }}
-              >
-                Tap a lit segment for that day
+            <details className="record-previous-days">
+              <summary>Earlier sessions</summary>
+              <div className="record-day-list">
+                {daySessions.map((session, index) => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    aria-pressed={selectedDay === index}
+                    onClick={() => setSelectedDay(index)}
+                  >
+                    {formatDate(session.date)}
+                  </button>
+                ))}
               </div>
-            )}
-          </div>
+              {selectedSession && <SessionDetail session={selectedSession} dayNumber={selectedDay! + 1} />}
+            </details>
+          </section>
         </div>
       )}
     </div>
