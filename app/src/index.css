@@ -521,7 +521,8 @@ nav a:active {
 }
 
 .reading-page h1,
-.reading-page h2 {
+.reading-page h2,
+.reading-page h3 {
   color: #f5e9d7;
   font-family: "Crimson Text", Georgia, serif;
   font-weight: 400;
@@ -535,7 +536,8 @@ nav a:active {
   line-height: 1.1;
 }
 
-.reading-page h2 {
+.reading-page h2,
+.reading-page h3 {
   margin: 0 0 10px;
   font-size: clamp(25px, 2.2vw, 30px);
   line-height: 1.18;
@@ -566,3 +568,20 @@ nav a:active {
 
 .science-citation:hover { text-decoration: underline; text-underline-offset: .16em; }
 .science-citation:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }
+
+.about-research {
+  margin-top: 2em;
+  border-top: 1px solid rgba(245, 233, 215, .18);
+}
+
+.about-research summary {
+  padding: 16px 0;
+  color: #edcf9e;
+  cursor: pointer;
+}
+
+.about-research summary:hover { color: #fff0d4; }
+.about-research summary:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }
+.about-research > section { margin: 1.25em 0 2em; }
+.about-research .science-finding { margin-top: 18px; padding-top: 18px; }
+.about-research h3 { font-size: 24px; }

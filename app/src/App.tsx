@@ -7,8 +7,6 @@ import UpdateBanner from "./components/UpdateBanner";
 import HomePage from "./pages/HomePage";
 import HistoryPage from "./pages/HistoryPage";
 import PrivacyPage from "./pages/PrivacyPage";
-import SciencePage from "./pages/SciencePage";
-import PhilosophyPage from "./pages/PhilosophyPage";
 import AboutPage from "./pages/AboutPage";
 import SessionPage from "./pages/SessionPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -27,12 +25,13 @@ import { getActiveProfile, hasCompletedOnboarding, hasReadFoundations } from "./
 // ---------------------------------------------------------------------------
 function UnauthRoutes() {
   const location = useLocation();
-  // Instructions, philosophy, science, and privacy are public — accessible
+  // Instructions, About, and Privacy are public — accessible
   // from the landing without requiring sign-in.
   const unauthPaths = [
     "/onboarding",
     "/login",
     "/instructions",
+    "/about",
     "/philosophy",
     "/science",
     "/privacy",
@@ -44,7 +43,7 @@ function UnauthRoutes() {
 
   // Show a minimal back-to-landing link on the long-form content pages, so
   // a curious pre-auth visitor isn't trapped without a way back.
-  const showBack = ["/instructions", "/philosophy", "/science", "/privacy"].includes(
+  const showBack = ["/instructions", "/about", "/privacy"].includes(
     location.pathname
   );
 
@@ -54,10 +53,11 @@ function UnauthRoutes() {
       <div className="route-fade-in">
         <Routes>
           <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/instructions" element={<InstructionsPage />} />
-          <Route path="/philosophy" element={<PhilosophyPage />} />
-          <Route path="/science" element={<SciencePage />} />
+          <Route path="/philosophy" element={<Navigate to="/about" replace />} />
+          <Route path="/science" element={<Navigate to="/about" replace />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/onboarding" replace />} />
         </Routes>
@@ -101,8 +101,8 @@ function AuthedRoutes() {
         {/* Back-compat: old bookmarks to /history now resolve to /record. */}
         <Route path="/history" element={<Navigate to="/record" replace />} />
         <Route path="/instructions" element={<InstructionsPage />} />
-        <Route path="/science" element={<SciencePage />} />
-        <Route path="/philosophy" element={<PhilosophyPage />} />
+        <Route path="/science" element={<Navigate to="/about" replace />} />
+        <Route path="/philosophy" element={<Navigate to="/about" replace />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/onboarding" element={<Navigate to="/" replace />} />
