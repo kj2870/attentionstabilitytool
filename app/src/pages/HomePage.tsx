@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import brassDiya from "../assets/brass-diya.svg";
+import brassDiya from "../assets/brass-diya.webp";
 import { RESEARCH_MODE } from "../lib/presentationMode";
 
 function playThresholdSound() {
@@ -86,7 +86,7 @@ export default function HomePage() {
     <section className="practice-home" aria-labelledby="home-title">
       <img className="practice-home__diya" src={brassDiya} width="360" height="240" alt="" />
       <h1 id="home-title">drishti</h1>
-      <button className="practice-home__begin" type="button" onClick={beginSession}>
+      <button className="button-outline" type="button" onClick={beginSession}>
         Begin
       </button>
     </section>

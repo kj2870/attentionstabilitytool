@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           type="button"
           onClick={() => void handleSignOut()}
           disabled={isSigningOut}
-          className="cta-pill"
+          className="button-outline"
         >
           {isSigningOut ? "Signing out…" : "Sign out"}
         </button>
