@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap");
 
 /* Mukta — humanist sans from Ek Type (OFL). The session voice: light,
    airy, devanagari-companion. Three weights bundled. */
@@ -463,3 +463,78 @@ nav a:active {
     padding: 6px 0;
   }
 }
+
+.practice-home {
+  min-height: calc(100dvh - 60px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 24px 24px clamp(48px, 8vh, 96px);
+  text-align: center;
+}
+
+.practice-home__diya {
+  display: block;
+  width: min(100%, clamp(380px, 60vh, 510px));
+  height: auto;
+}
+
+.practice-home h1 {
+  margin: 0;
+  font: 400 clamp(62px, 8vh, 76px)/1.08 "Samarkan", Georgia, serif;
+  letter-spacing: .025em;
+  color: #f5e9d7;
+}
+
+.practice-home__begin {
+  min-height: 48px;
+  margin-top: clamp(26px, 4vh, 40px);
+  padding: 9px 40px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: #eee1ca;
+  color: #32271e;
+  font: 400 18px/1.4 "Mukta", sans-serif;
+  transition: background-color 100ms ease, transform 100ms ease;
+}
+
+.practice-home__begin:hover { background: #fbefda; }
+.practice-home__begin:not(:disabled):active {
+  background: #dec8a7;
+  transform: translateY(1px);
+}
+.practice-home__begin:focus-visible {
+  outline: 2px solid #f1cc91;
+  outline-offset: 5px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .practice-home__begin { transition: none; }
+  .practice-home__begin:not(:disabled):active { transform: none; }
+}
+
+.philosophy {
+  max-width: 644px;
+  margin-inline: auto;
+  padding: clamp(48px, 8vh, 80px) 24px 80px;
+}
+
+.philosophy__label {
+  margin-bottom: 12px;
+  font: 400 15px/1.4 "Mukta", sans-serif;
+  color: #c3b09b;
+}
+
+.philosophy h1 {
+  margin: 0 0 24px;
+  color: #f5e9d7;
+  font: 400 clamp(38px, 4vw, 48px)/1.1 "Crimson Text", Georgia, serif;
+  letter-spacing: -.02em;
+}
+
+.philosophy__body {
+  color: #e7dbca;
+  font: 400 18px/1.6 "Mukta", sans-serif;
+}
+
+.philosophy__body p { margin: 0; }
+.philosophy__body p + p { margin-top: 1em; }

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 23 360 240">
+<defs><radialGradient id="a">
+<stop stop-color="#ffad41" stop-opacity=".75"/>
+<stop offset=".28" stop-color="#cb5312" stop-opacity=".30"/>
+<stop offset="1" stop-color="#6e2300" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="b" cy=".13" r=".85">
+<stop stop-color="#f39632"/>
+<stop offset=".28" stop-color="#975021"/>
+<stop offset=".6" stop-color="#47200c"/>
+<stop offset=".9" stop-color="#190e08"/>
+<stop offset="1" stop-color="#b26e26"/>
+</radialGradient>
+<linearGradient id="c">
+<stop stop-color="#572506"/>
+<stop offset=".15" stop-color="#ef932f"/>
+<stop offset=".37" stop-color="#803407"/>
+<stop offset=".54" stop-color="#ffffbc"/>
+<stop offset=".65" stop-color="#bc5508"/>
+<stop offset=".92" stop-color="#ffe190"/>
+<stop offset="1" stop-color="#77300d"/>
+</linearGradient>
+<radialGradient id="d" cy=".62" r=".58">
+<stop stop-color="#fff"/>
+<stop offset=".5" stop-color="#fffad0"/>
+<stop offset=".75" stop-color="#ffca47"/>
+<stop offset="1" stop-color="#fb5d07"/>
+</radialGradient>
+</defs>
+<circle cx="180" cy="134" r="117" fill="url(#a)"/>
+<path d="M75 169Q180 310 285 169" fill="url(#b)"/>
+<path d="M92 188Q180 229 268 188M104 201Q180 243 256 201M113 210Q180 252 247 210" stroke="#e89041" opacity=".16" fill="none" stroke-width=".6"/>
+<ellipse cx="180" cy="168" rx="106" ry="13" fill="url(#c)"/>
+<ellipse cx="180" cy="170" rx="102" ry="10" fill="#421807"/>
+<ellipse cx="180" cy="169" rx="99" ry="10" fill="url(#a)"/>
+<path d="M74 168Q157 178 180 181Q203 178 286 168Q234 180 180 184Q126 180 74 168" fill="url(#c)"/>
+<path d="M175 152l6 23" stroke="#201209" stroke-width="5"/>
+<path d="M184 52C182 82 153 122 169 148Q181 166 193 145C205 122 182 83 184 52" fill="url(#d)"/>
+<path d="M181 98Q160 151 181 152Q194 146 181 98" fill="#fffde8" opacity=".8"/>
+<path d="M179 136Q170 153 181 156Q188 151 179 136" fill="#d46928" opacity=".7"/>
+</svg>
