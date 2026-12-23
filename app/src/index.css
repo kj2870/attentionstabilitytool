@@ -486,30 +486,39 @@ nav a:active {
   color: #f5e9d7;
 }
 
-.practice-home__begin {
+.practice-home .button-outline { margin-top: clamp(26px, 4vh, 40px); }
+
+.button-outline {
+  min-width: 112px;
   min-height: 48px;
-  margin-top: clamp(26px, 4vh, 40px);
-  padding: 9px 40px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: #eee1ca;
-  color: #32271e;
+  padding: 10px 20px;
+  border: 1px solid #998670;
+  border-radius: 6px;
+  background: transparent;
+  color: #eadecb;
   font: 400 18px/1.4 "Mukta", sans-serif;
-  transition: background-color 100ms ease, transform 100ms ease;
+  touch-action: manipulation;
+  transition: background-color 100ms ease, border-color 100ms ease;
 }
 
-.practice-home__begin:hover { background: #fbefda; }
-.practice-home__begin:not(:disabled):active {
-  background: #dec8a7;
-  transform: translateY(1px);
+.button-outline:not(:disabled):hover {
+  background: #30291f;
+  border-color: #c0ab8e;
 }
-.practice-home__begin:focus-visible {
-  outline: 2px solid #f1cc91;
+
+button.button-outline:not(:disabled):active {
+  background: #433627;
+  border-color: #cfb897;
+  transform: none;
+}
+
+.button-outline:focus-visible {
+  outline: 2px solid #edc386;
   outline-offset: 5px;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .practice-home__begin { transition: none; }
-  .practice-home__begin:not(:disabled):active { transform: none; }
+  .button-outline { transition: none; }
 }
 
 .reading-page {
