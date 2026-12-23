@@ -15,8 +15,7 @@ export default function Layout({ children }: LayoutProps) {
     : [
         { to: "/", label: "Home" },
         { to: "/instructions", label: "Instructions" },
-        { to: "/philosophy", label: "Philosophy" },
-        { to: "/science", label: "Science" },
+        { to: "/about", label: "About" },
       ];
 
   // Sign-out lives on the Privacy page — no need to duplicate it in the top

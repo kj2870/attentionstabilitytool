@@ -1,164 +1,76 @@
-/**
- * Instructions page — the six phases of the sit, with duration and rhythm.
- * The app live-guides every step; this is the structural overview for the
- * curious user. Linked from the landing page and the top nav.
- */
-const STEPS = [
+import settle from "../assets/instructions/settle.svg";
+import body from "../assets/instructions/body.svg";
+import breath from "../assets/instructions/breath.svg";
+import diya from "../assets/instructions/diya.svg";
+import awareness from "../assets/instructions/awareness.svg";
+
+const steps = [
   {
     title: "Settle",
-    duration: "30s",
-    body: "Sit tall, eyes at screen level. Soften the shoulders and jaw, let the breath settle.",
+    duration: "30 seconds",
+    text: "Raise your laptop until the flame is at eye level. Sit comfortably and let your shoulders and jaw relax.",
+    image: settle,
+    setup: true,
   },
   {
     title: "Body release",
-    duration: "~1.5 min",
-    body: "Eight regions, feet to face. Tense for eight seconds, release for four.",
+    duration: "About 1½ minutes",
+    text: "Work from your feet up to your face. Gently tense each area for eight seconds, then release for four.",
+    image: body,
   },
   {
     title: "Breath",
-    duration: "2 min",
-    body: "Paced breathing — inhale for four seconds, exhale for eight. Ten cycles.",
+    duration: "2 minutes",
+    text: "Breathe in for four seconds and out for eight. Repeat ten times.",
+    image: breath,
   },
   {
     title: "Flame gaze",
-    duration: "5 min",
-    body: "Steady, unhurried gazing at the flame. Five rounds of sixty seconds.",
-  },
-  {
-    title: "Eyes closed",
-    duration: "12s between gaze rounds",
-    body: "After rounds one through four, close the eyes and hold the afterimage briefly.",
+    duration: "5 one-minute rounds",
+    text: "Let your gaze rest on the flame. If your mind wanders, gently return.",
+    image: diya,
+    rest: "After each of the first four rounds, close your eyes and notice the afterimage.",
   },
   {
     title: "Open awareness",
-    duration: "~1 min",
-    body: "Eyes closed, attention rests open. No object to hold.",
+    duration: "About 1 minute",
+    text: "After the final round, close your eyes. Let your attention rest wherever it settles.",
+    image: awareness,
   },
 ];
 
 export default function InstructionsPage() {
   return (
-      <div
-        className="page-shell"
-        style={{
-          minHeight: "100dvh",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          alignItems: "center",
-          padding: "48px 24px",
-        }}
-      >
-        <div
-          style={{
-            width: "100%",
-            maxWidth: "560px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "11px",
-              letterSpacing: "0.28em",
-              textTransform: "uppercase",
-              color: "rgba(217, 203, 184, 0.45)",
-              marginBottom: "40px",
-            }}
-          >
-            instructions
-          </div>
-
-          <ol
-            style={{
-              listStyle: "none",
-              padding: 0,
-              margin: 0,
-              width: "100%",
-              display: "flex",
-              flexDirection: "column",
-              gap: "28px",
-            }}
-          >
-            {STEPS.map((step, i) => (
-              <li
-                key={step.title}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "32px 1fr",
-                  gap: "18px",
-                  alignItems: "baseline",
-                }}
-              >
-                <div
-                  style={{
-                    fontFamily: '"Playfair Display", Georgia, serif',
-                    color: "rgba(255,179,71,0.7)",
-                    fontSize: "16px",
-                  }}
-                >
-                  {String(i + 1).padStart(2, "0")}
-                </div>
-                <div>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      gap: "12px",
-                      marginBottom: "6px",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontFamily: '"Playfair Display", Georgia, serif',
-                        fontSize: "20px",
-                        color: "rgba(245, 233, 218, 0.88)",
-                      }}
-                    >
-                      {step.title}
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        fontSize: "12px",
-                        letterSpacing: "0.06em",
-                        color: "rgba(217, 203, 184, 0.42)",
-                      }}
-                    >
-                      {step.duration}
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "15px",
-                      lineHeight: 1.55,
-                      color: "rgba(217, 203, 184, 0.65)",
-                    }}
-                  >
-                    {step.body}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <p
-            style={{
-              marginTop: "44px",
-              fontSize: "13px",
-              color: "rgba(217, 203, 184, 0.55)",
-              textAlign: "center",
-              maxWidth: "48ch",
-              lineHeight: 1.7,
-            }}
-          >
-            Eleven minutes, once a day. The app guides each step — camera is
-            optional and only used to measure gaze steadiness.
-          </p>
-        </div>
+    <article className="reading-page instructions" aria-labelledby="instructions-title">
+      <div className="instructions-heading">
+        <h1 id="instructions-title">Instructions</h1>
+        <span>11 minutes · Camera optional</span>
       </div>
+      <ol className="instructions-list" role="list">
+        {steps.map((step, index) => (
+          <li key={step.title} className={step.setup ? "setup-step" : undefined}>
+            <span className="step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+            <div className="step-copy">
+              <div className="step-heading">
+                <h2>{step.title}</h2>
+                <span>{step.duration}</span>
+              </div>
+              <p>{step.text}</p>
+            </div>
+            <img src={step.image} width={step.setup ? 242 : 80} height={step.setup ? 154 : 80}
+              alt={step.setup ? "Side view of a seated person with a laptop on a stand, the flame level with their eyes." : ""} />
+            {step.rest && (
+              <div className="step-rest">
+                <div className="step-heading">
+                  <h3>Eyes closed</h3>
+                  <span>12 seconds between rounds</span>
+                </div>
+                <p>{step.rest}</p>
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </article>
   );
 }

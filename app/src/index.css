@@ -512,29 +512,153 @@ nav a:active {
   .practice-home__begin:not(:disabled):active { transform: none; }
 }
 
-.philosophy {
-  max-width: 644px;
+.reading-page {
+  max-width: 708px;
   margin-inline: auto;
-  padding: clamp(48px, 8vh, 80px) 24px 80px;
-}
-
-.philosophy__label {
-  margin-bottom: 12px;
-  font: 400 15px/1.4 "Mukta", sans-serif;
-  color: #c3b09b;
-}
-
-.philosophy h1 {
-  margin: 0 0 24px;
-  color: #f5e9d7;
-  font: 400 clamp(38px, 4vw, 48px)/1.1 "Crimson Text", Georgia, serif;
-  letter-spacing: -.02em;
-}
-
-.philosophy__body {
+  padding: clamp(44px, 7vh, 76px) 24px 80px;
   color: #e7dbca;
-  font: 400 18px/1.6 "Mukta", sans-serif;
+  font: 400 20px/1.55 "Mukta", sans-serif;
 }
 
-.philosophy__body p { margin: 0; }
-.philosophy__body p + p { margin-top: 1em; }
+.reading-page h1,
+.reading-page h2,
+.reading-page h3 {
+  color: #f5e9d7;
+  font-family: "Crimson Text", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+
+.reading-page h1 {
+  margin: 0 0 28px;
+  font-size: clamp(40px, 4vw, 52px);
+  line-height: 1.1;
+}
+
+.reading-page h2,
+.reading-page h3 {
+  margin: 0 0 10px;
+  font-size: clamp(25px, 2.2vw, 30px);
+  line-height: 1.18;
+}
+
+.reading-page p { margin: 0; }
+.reading-page p + p { margin-top: 1em; }
+
+.science-finding {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(245, 233, 215, .14);
+}
+
+.science-citation {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 4px 10px;
+  border: 1px solid rgba(226, 195, 146, .32);
+  border-radius: 5px;
+  background: rgba(226, 195, 146, .055);
+  color: #edcf9e;
+  font-size: 16px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.science-citation:hover { text-decoration: underline; text-underline-offset: .16em; }
+.science-citation:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }
+
+.about-research {
+  margin-top: 2em;
+  border-top: 1px solid rgba(245, 233, 215, .18);
+}
+
+.about-research summary {
+  padding: 16px 0;
+  color: #edcf9e;
+  cursor: pointer;
+}
+
+.about-research summary:hover { color: #fff0d4; }
+.about-research summary:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }
+.about-research > section { margin: 1.25em 0 2em; }
+.about-research .science-finding { margin-top: 18px; padding-top: 18px; }
+.about-research h3 { font-size: 24px; }
+
+.reading-page.instructions {
+  max-width: 872px;
+  padding-top: clamp(36px, 5vh, 58px);
+}
+.instructions-heading,
+.step-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.instructions-heading {
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #544939;
+}
+.instructions-heading h1,
+.step-heading h2,
+.step-heading h3 { margin: 0; }
+.instructions-heading span,
+.step-heading span {
+  font-size: 16px;
+  color: #c6b9a6;
+}
+.instructions-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.instructions-list li {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr) clamp(104px, 17vw, 212px);
+  gap: 0 16px;
+  align-items: start;
+  padding-block: 13px;
+}
+.instructions-list .setup-step {
+  align-items: center;
+  padding-block: 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #423a2d;
+}
+.setup-step .step-number { align-self: start; }
+.setup-step .step-copy { align-self: start; }
+.setup-step .step-number,
+.setup-step .step-copy { margin-top: 14px; }
+.step-number {
+  padding-top: 4px;
+  font: 400 18px/1.5 "Crimson Text", Georgia, serif;
+  color: #d5ad70;
+}
+.step-copy p { margin-top: 4px; }
+.instructions-list img {
+  width: 60px;
+  height: auto;
+  max-width: 100%;
+  align-self: center;
+  justify-self: center;
+}
+.instructions-list .setup-step img { width: 208px; }
+.step-rest {
+  grid-column: 2 / -1;
+  max-width: 57ch;
+  margin-top: 10px;
+  padding-left: 14px;
+  border-left: 1px solid #897454;
+}
+.step-rest h3 { font-size: 23px; }
+.step-rest p { font-size: 18px; }
+@media (max-width: 630px) {
+  .instructions-list li {
+    grid-template-columns: 18px minmax(0, 1fr) minmax(48px, 18%);
+    column-gap: 9px;
+  }
+  .instructions-list .setup-step { grid-template-columns: 18px minmax(0, 1fr) 26%; }
+}
