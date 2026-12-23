@@ -512,29 +512,57 @@ nav a:active {
   .practice-home__begin:not(:disabled):active { transform: none; }
 }
 
-.philosophy {
-  max-width: 644px;
+.reading-page {
+  max-width: 708px;
   margin-inline: auto;
-  padding: clamp(48px, 8vh, 80px) 24px 80px;
-}
-
-.philosophy__label {
-  margin-bottom: 12px;
-  font: 400 15px/1.4 "Mukta", sans-serif;
-  color: #c3b09b;
-}
-
-.philosophy h1 {
-  margin: 0 0 24px;
-  color: #f5e9d7;
-  font: 400 clamp(38px, 4vw, 48px)/1.1 "Crimson Text", Georgia, serif;
-  letter-spacing: -.02em;
-}
-
-.philosophy__body {
+  padding: clamp(44px, 7vh, 76px) 24px 80px;
   color: #e7dbca;
-  font: 400 18px/1.6 "Mukta", sans-serif;
+  font: 400 20px/1.55 "Mukta", sans-serif;
 }
 
-.philosophy__body p { margin: 0; }
-.philosophy__body p + p { margin-top: 1em; }
+.reading-page h1,
+.reading-page h2 {
+  color: #f5e9d7;
+  font-family: "Crimson Text", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+
+.reading-page h1 {
+  margin: 0 0 28px;
+  font-size: clamp(40px, 4vw, 52px);
+  line-height: 1.1;
+}
+
+.reading-page h2 {
+  margin: 0 0 10px;
+  font-size: clamp(25px, 2.2vw, 30px);
+  line-height: 1.18;
+}
+
+.reading-page p { margin: 0; }
+.reading-page p + p { margin-top: 1em; }
+
+.science-finding {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(245, 233, 215, .14);
+}
+
+.science-citation {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 14px;
+  padding: 4px 10px;
+  border: 1px solid rgba(226, 195, 146, .32);
+  border-radius: 5px;
+  background: rgba(226, 195, 146, .055);
+  color: #edcf9e;
+  font-size: 16px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.science-citation:hover { text-decoration: underline; text-underline-offset: .16em; }
+.science-citation:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }

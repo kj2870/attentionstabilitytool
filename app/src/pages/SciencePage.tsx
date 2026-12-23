@@ -45,162 +45,38 @@ const findings = [
 
 export default function SciencePage() {
   return (
-    <div
-      style={{
-        padding: "64px 24px 100px",
-        maxWidth: "640px",
-        margin: "0 auto",
-      }}
-    >
-      <div
-        style={{
-          fontSize: "11px",
-          letterSpacing: "0.28em",
-          textTransform: "uppercase",
-          color: "rgba(217, 203, 184, 0.45)",
-          marginBottom: "28px",
-        }}
-      >
-        the research
-      </div>
-
-      <h1
-        style={{
-          fontFamily: '"Playfair Display", Georgia, serif',
-          fontSize: "clamp(28px, 4vw, 38px)",
-          fontWeight: 400,
-          color: "rgba(245, 233, 218, 0.92)",
-          marginBottom: "24px",
-          lineHeight: 1.2,
-        }}
-      >
-        What the studies say
-      </h1>
-
-      <p
-        style={{
-          color: "rgba(217, 203, 184, 0.78)",
-          fontSize: "16px",
-          lineHeight: 1.8,
-          margin: "0 0 48px",
-        }}
-      >
-        Trataka is a traditional yogic practice with a small but growing body
-        of research behind it. Early studies suggest it may support attention
-        and reduce mind-wandering, though the evidence is still emerging and
-        not yet definitive.
+    <article className="reading-page" aria-labelledby="science-title">
+      <h1 id="science-title">What the studies say</h1>
+      <p>
+        The studies below look at candle gazing, visual attention, and other
+        forms of meditation. They ask different questions and follow people for
+        different lengths of time.
       </p>
 
-      {/* Findings */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "32px", marginBottom: "56px" }}>
-        {findings.map((f) => (
-          <div
-            key={f.claim}
-            style={{
-              borderTop: "1px solid rgba(255, 179, 71, 0.08)",
-              paddingTop: "24px",
-            }}
-          >
-            <div
-              style={{
-                fontSize: "18px",
-                fontFamily: '"Playfair Display", Georgia, serif',
-                marginBottom: "12px",
-                lineHeight: 1.35,
-                color: "rgba(245, 233, 218, 0.92)",
-              }}
-            >
-              {f.claim}
-            </div>
+      {findings.map((finding) => (
+        <section className="science-finding" key={finding.href}>
+          <h2>{finding.claim}</h2>
+          <p>{finding.detail}</p>
+          <a className="science-citation" href={finding.href} target="_blank" rel="noopener noreferrer">
+            {finding.citation} <span aria-hidden="true">↗</span>
+          </a>
+        </section>
+      ))}
 
-            <p
-              style={{
-                color: "rgba(217, 203, 184, 0.75)",
-                fontSize: "15px",
-                lineHeight: 1.75,
-                margin: "0 0 14px",
-              }}
-            >
-              {f.detail}
-            </p>
-
-            <a
-              href={f.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                fontSize: "13px",
-                color: "rgba(255, 179, 71, 0.7)",
-                textDecoration: "none",
-                letterSpacing: "0.01em",
-              }}
-            >
-              {f.citation} ↗
-            </a>
-          </div>
-        ))}
-      </div>
-
-      {/* Closing reflection */}
-      <div
-        style={{
-          borderTop: "1px solid rgba(255, 179, 71, 0.08)",
-          paddingTop: "32px",
-        }}
-      >
-        <p
-          style={{
-            color: "rgba(217, 203, 184, 0.78)",
-            fontSize: "16px",
-            lineHeight: 1.8,
-            margin: "0 0 20px",
-          }}
-        >
-          Most studies on trataka are small, short-term, and conducted without
-          blinding. The reported effects are modest. The research is promising
-          enough to take seriously, but not strong enough to support firm claims.
+      <section className="science-finding">
+        <h2>Finding your practice</h2>
+        <p>
+          A study can measure how long you stay with a task. It’s harder to
+          measure the moment you notice your thoughts drifting in a conversation.
+          Changes like that can be subtle, and it may take time to recognize
+          them in your own life.
         </p>
-
-        <p
-          style={{
-            color: "rgba(217, 203, 184, 0.78)",
-            fontSize: "16px",
-            lineHeight: 1.8,
-            margin: "0 0 20px",
-          }}
-        >
-          At the same time, meditation is best understood through direct
-          experience. Notice what changes in your body, mind, attention, and
-          daily life over time.
+        <p>
+          Candle gazing is one way to meditate. If it doesn’t suit you, try
+          following your breath, walking quietly, or listening to a guided
+          practice. Give yourself room to find one you enjoy coming back to.
         </p>
-
-        <p
-          style={{
-            color: "rgba(217, 203, 184, 0.78)",
-            fontSize: "16px",
-            lineHeight: 1.8,
-            margin: "0 0 20px",
-          }}
-        >
-          For that reason, we recommend practicing trataka for a 48-day mandala,
-          then evaluating it for yourself. Results often compound slowly, and a
-          daily practice can reveal more than a single session.
-        </p>
-
-        <p
-          style={{
-            color: "rgba(217, 203, 184, 0.78)",
-            fontSize: "16px",
-            lineHeight: 1.8,
-            margin: 0,
-          }}
-        >
-          Trataka is only one form of meditation. Yogic traditions describe many
-          methods, and this is just one doorway. If it does not resonate with
-          you, try another. The methods may differ, but the deeper aim is often
-          the same: stability, clarity, focus, presence, and connection.
-        </p>
-      </div>
-    </div>
+      </section>
+    </article>
   );
 }
