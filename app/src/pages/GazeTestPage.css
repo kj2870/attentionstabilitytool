@@ -1,0 +1,12 @@
+.gaze-test { max-width: 48rem; margin: auto; padding: 1.5rem 2rem; color: #ece1cb; }
+.gaze-test h1 { font-family: Georgia, serif; font-weight: 400; margin: 1rem 0 .4rem; }
+.gaze-test p { line-height: 1.5; margin: .6rem 0; }
+.gaze-test a { color: #d4bf98; }
+.gaze-target { height: clamp(8rem, 24vh, 15rem); display: grid; place-items: center; }
+.gaze-target img { height: 100%; max-height: clamp(8rem, 24vh, 15rem); width: auto; }
+.gaze-status { min-height: 1.5em; }
+.gaze-controls, .gaze-test dl { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.gaze-controls button { color: inherit; background: transparent; border: 1px solid #ab9572; border-radius: .35rem; padding: .6rem 1rem; cursor: pointer; }
+.gaze-controls input { display: block; accent-color: #d9ae69; }
+.gaze-test dl { border-top: 1px solid #625542; padding-top: .75rem; }
+.gaze-test dd { margin: .3rem 0; font-size: 1.4rem; font-variant-numeric: tabular-nums; }

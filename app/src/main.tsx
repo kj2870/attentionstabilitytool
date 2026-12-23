@@ -1,7 +1,8 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import * as Sentry from "@sentry/react";
+import GazeTestPage from "./pages/GazeTestPage";
 import App from "./App";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { initAnalytics } from "./lib/analytics";
@@ -31,7 +32,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
-        <App />
+        <Routes>
+          <Route path="/gaze-test" element={<GazeTestPage />} />
+          <Route path="*" element={<App />} />
+        </Routes>
       </BrowserRouter>
     </ErrorBoundary>
   </React.StrictMode>
