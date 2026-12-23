@@ -617,21 +617,11 @@ nav a:active {
 }
 .instructions-list li {
   display: grid;
-  grid-template-columns: 27px minmax(0, 1fr) clamp(104px, 17vw, 212px);
+  grid-template-columns: 27px minmax(0, 1fr) 120px;
   gap: 0 16px;
   align-items: start;
   padding-block: 13px;
 }
-.instructions-list .setup-step {
-  align-items: center;
-  padding-block: 12px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid #423a2d;
-}
-.setup-step .step-number { align-self: start; }
-.setup-step .step-copy { align-self: start; }
-.setup-step .step-number,
-.setup-step .step-copy { margin-top: 14px; }
 .step-number {
   padding-top: 4px;
   font: 400 18px/1.5 "Crimson Text", Georgia, serif;
@@ -639,13 +629,12 @@ nav a:active {
 }
 .step-copy p { margin-top: 4px; }
 .instructions-list img {
-  width: 60px;
+  width: 120px;
   height: auto;
   max-width: 100%;
   align-self: center;
   justify-self: center;
 }
-.instructions-list .setup-step img { width: 208px; }
 .step-rest {
   grid-column: 2 / -1;
   max-width: 57ch;
@@ -660,5 +649,11 @@ nav a:active {
     grid-template-columns: 18px minmax(0, 1fr) minmax(48px, 18%);
     column-gap: 9px;
   }
-  .instructions-list .setup-step { grid-template-columns: 18px minmax(0, 1fr) 26%; }
 }
+
+.privacy-account {
+  border-top: 1px solid #544939;
+  margin-top: 32px;
+  padding-top: 24px;
+}
+.privacy-account button { margin-top: 14px; }

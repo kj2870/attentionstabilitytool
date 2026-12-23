@@ -48,7 +48,7 @@ export default function InstructionsPage() {
       </div>
       <ol className="instructions-list" role="list">
         {steps.map((step, index) => (
-          <li key={step.title} className={step.setup ? "setup-step" : undefined}>
+          <li key={step.title}>
             <span className="step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
             <div className="step-copy">
               <div className="step-heading">
@@ -57,7 +57,7 @@ export default function InstructionsPage() {
               </div>
               <p>{step.text}</p>
             </div>
-            <img src={step.image} width={step.setup ? 242 : 80} height={step.setup ? 154 : 80}
+            <img src={step.image} width={120} height={84}
               alt={step.setup ? "Side view of a seated person with a laptop on a stand, the flame level with their eyes." : ""} />
             {step.rest && (
               <div className="step-rest">
