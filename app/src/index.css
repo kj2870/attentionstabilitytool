@@ -358,20 +358,6 @@ nav a:active {
   }
 }
 
-/* Home page diya scaling — bigger on desktop, smaller on phones so the
-   full vertical stack (diya + wordmark + tagline + week + button) fits
-   within a single mobile viewport without scrolling. */
-.home-diya-scaler {
-  transform: translateX(-8px) scale(1.25);
-  transform-origin: center bottom;
-}
-@media (max-height: 740px) {
-  .home-diya-scaler { transform: translateX(-8px) scale(1.05); }
-}
-@media (max-height: 640px) {
-  .home-diya-scaler { transform: translateX(-8px) scale(0.85); }
-}
-
 /* ── Mobile / Desktop nav toggle ───────────────────────────────────────────
    On mobile (≤ 700px): hide the top nav header, show the bottom tab bar.
    On desktop (> 700px): show the top nav header, hide the bottom tab bar.    */
@@ -452,6 +438,51 @@ button.button-outline:not(:disabled):active {
 
 @media (prefers-reduced-motion: reduce) {
   .button-outline { transition: none; }
+}
+
+.practice-home.onboarding {
+  min-height: 100dvh;
+  padding-block: clamp(24px, 4dvh, 40px);
+  font: 400 16px/1.45 "Mukta", sans-serif;
+}
+
+.onboarding__sign-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 210px;
+}
+
+.onboarding__error {
+  max-width: 32ch;
+  margin: 0;
+  color: #ffb0a2;
+}
+
+.onboarding__error:not(:empty) { margin-top: 12px; }
+
+.onboarding__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  margin-top: 16px;
+  color: #c9bba7;
+}
+
+.onboarding__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.onboarding__links a:hover { text-decoration: underline; }
+.onboarding__links a:focus-visible {
+  outline: 2px solid #edc386;
+  outline-offset: 4px;
 }
 
 .reading-page {
