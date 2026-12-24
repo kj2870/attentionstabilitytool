@@ -34,12 +34,12 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Zhuangzi",
   },
   {
-    text: "In the beginner's mind there are many possibilities, but in the expert's there are few.",
-    source: "Shunryu Suzuki",
+    text: "The journey of a thousand li commenced with a single step.",
+    source: "Lao Tzu, Tao Te Ching 64 · James Legge translation",
   },
   {
-    text: "If you let go a little, you will have a little peace. If you let go a lot, you will have a lot of peace.",
-    source: "Ajahn Chah",
+    text: "Wish the things which happen to be as they are, and you will have a tranquil flow of life.",
+    source: "Epictetus, Enchiridion 8 · George Long translation",
   },
   {
     text: "The posture is steady and easeful.",
@@ -50,12 +50,12 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Thich Nhat Hanh",
   },
   {
-    text: "You can't stop the waves, but you can learn to surf.",
-    source: "Jon Kabat-Zinn",
+    text: "Be like the promontory against which the waves continually break, but it stands firm and tames the fury of the water around it.",
+    source: "Marcus Aurelius, Meditations 4.49 · George Long translation",
   },
   {
-    text: "Be mindful and let things take their natural course. Then the mind becomes still like a clear forest pool.",
-    source: "Ajahn Chah",
+    text: "Wise people, after they have listened to the laws, become serene, like a deep, smooth, and still lake.",
+    source: "Dhammapada, verse 82 · Max Müller translation",
   },
   {
     text: "Lift yourself by yourself. You alone are your friend; you alone are your enemy.",
@@ -92,8 +92,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dhammapada, verse 160",
   },
   {
-    text: "When you do something, you should burn yourself completely, like a good bonfire, leaving no trace of yourself.",
-    source: "Shunryu Suzuki",
+    text: "Let right deeds be thy motive, not the fruit which comes from them.",
+    source: "Bhagavad Gita 2.47 · Edwin Arnold translation",
   },
   {
     text: "Set your life on fire. Seek those who fan your flames.",
