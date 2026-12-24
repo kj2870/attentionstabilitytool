@@ -84,7 +84,7 @@ export default function HomePage() {
 
   return (
     <section className="practice-home" aria-labelledby="home-title">
-      <img className="practice-home__diya" src={brassDiya} width="360" height="240" alt="" />
+      <img className="practice-home__diya" src={brassDiya} width="1670" height="1300" alt="" />
       <h1 id="home-title">drishti</h1>
       <button className="button-outline" type="button" onClick={beginSession}>
         Begin

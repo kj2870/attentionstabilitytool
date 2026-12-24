@@ -23,12 +23,11 @@ import {
   saveSessionRemote,
   updateSessionDetailsLocal,
   updateSessionDetailsRemote,
-  type SessionFeeling,
   type SessionRecord,
 } from "../lib/storage";
 import { getQuoteForDay } from "../lib/quotes";
 import { track } from "../lib/analytics";
-import { detectNewlyUnlocked, milestoneLabel } from "../lib/milestones";
+import { detectNewlyUnlocked } from "../lib/milestones";
 import { SessionAudioController } from "../lib/sessionAudio";
 import {
   defaultSessionSettings,
@@ -449,6 +448,32 @@ function CollapsibleCard({ title, open, onToggle, children }: CollapsibleCardPro
 
 // Main guided-session screen.
 // Coordinates timer phases, audio cues, webcam/vision loops, and summary UI.
+function ClosingScreen({ allowNote, saved, onDone }: {
+  allowNote: boolean;
+  saved: boolean;
+  onDone: (note: string) => void;
+}) {
+  const [quote] = useState(() => getQuoteForDay(Math.max(1, getMandalaDay(loadHistory()))));
+  const [note, setNote] = useState("");
+  return (
+    <section className="session-closing" aria-label="Session complete">
+      <figure>
+        <blockquote>{quote.text}</blockquote>
+        <figcaption>{quote.source}</figcaption>
+      </figure>
+      {allowNote && (
+        <details className="session-closing__note">
+          <summary>Add a note</summary>
+          <textarea aria-label="Session note" aria-describedby="note-disclosure" rows={3}
+            value={note} onChange={e => setNote(e.target.value)} />
+          <small id="note-disclosure">The developer can read saved notes.</small>
+        </details>
+      )}
+      <button className="button-outline" disabled={saved} onClick={() => onDone(note)}>Done</button>
+    </section>
+  );
+}
+
 export default function SessionPage() {
   const navigate = useNavigate();
   const script = useMemo(() => createSessionScript(), []);
@@ -581,15 +606,10 @@ export default function SessionPage() {
   const elapsedAtEndRef = useRef(0);
   // The record auto-saved at completion. Also acts as a once-guard so the
   // completion effect can't double-save (React StrictMode re-runs effects).
+  const remoteSaveRef = useRef<Promise<void> | null>(null);
   const completedRecordRef = useRef<SessionRecord | null>(null);
   // Keeps the laptop display awake for the duration of the session.
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
-  // Free-form feedback note shown on summary screen (1000 char limit removed per user).
-  const [note, setNote] = useState("");
-  // One-tap subjective state captured on the summary screen.
-  const [feeling, setFeeling] = useState<SessionFeeling>("");
-  // Milestone IDs newly unlocked this session — computed when sessionComplete fires.
-  const [pendingMilestones, setPendingMilestones] = useState<string[]>([]);
   const [settings] = useState<SessionSettings>(defaultSessionSettings);
 
   const [metrics, setMetrics] = useState<TrackingMetrics>({
@@ -881,7 +901,7 @@ export default function SessionPage() {
       date: new Date().toISOString(),
       // True elapsed time — partial when the session was ended early.
       durationMin: Number((elapsedAtEndRef.current / 60).toFixed(1)),
-      feeling: "" as SessionFeeling,
+      feeling: "",
       blinkCount: metrics.blinkCount,
       avgDrift,
       avgRecovery,
@@ -902,8 +922,7 @@ export default function SessionPage() {
 
     completedRecordRef.current = record;
     saveSession(record);            // local cache — instant
-    void saveSessionRemote(record); // Supabase — fire and forget
-    setPendingMilestones(unlocked);
+    remoteSaveRef.current = saveSessionRemote(record).catch(error => console.error("Session sync failed", error));
 
     track("sit_completed", {
       duration_min: record.durationMin,
@@ -1488,10 +1507,6 @@ export default function SessionPage() {
     // If pre-session baseline is set, debug flag stays true; otherwise it
     // will flip true once settle calibration completes.
     setDebugIrisBaselineSet(irisBaselineRef.current !== null);
-    // Clear summary-screen state from any previous session.
-    setNote("");
-    setFeeling("");
-    setPendingMilestones([]);
 
     // Fresh run: clear completion bookkeeping from any previous attempt.
     elapsedAtEndRef.current = 0;
@@ -1533,29 +1548,19 @@ export default function SessionPage() {
     setSessionComplete(true);
   };
 
-  // The session record is already saved by the completion effect; this only
-  // patches the optional note/feeling in (local + remote) and returns home.
-  const handleSaveSession = () => {
+  const handleDone = (note: string) => {
     if (saved) return;
-
-    const record = completedRecordRef.current;
-    const trimmedNote = note.trim();
-    if (record && (trimmedNote.length > 0 || feeling)) {
-      const details = {
-        ...(trimmedNote.length > 0 ? { note: trimmedNote } : {}),
-        ...(feeling ? { feeling } : {}),
-      };
-      updateSessionDetailsLocal(record.id, details);
-      void updateSessionDetailsRemote(record.id, details);
-      // Content of the note is deliberately NOT sent to analytics.
-      track("note_submitted", {
-        has_note: trimmedNote.length > 0,
-        has_feeling: !!feeling,
-      });
-    }
-
     setSaved(true);
-    navigate("/");
+    const record = completedRecordRef.current;
+    if (record && note.trim()) {
+      const details = { note: note.trim() };
+      updateSessionDetailsLocal(record.id, details);
+      void Promise.resolve(remoteSaveRef.current)
+        .then(() => updateSessionDetailsRemote(record.id, details))
+        .catch(error => console.error("Session note sync failed", error));
+      track("note_submitted", { has_note: true, has_feeling: false });
+    }
+    navigate("/record", { replace: true });
   };
 
   const togglePanel = (key: keyof PanelState) => {
@@ -1737,7 +1742,7 @@ export default function SessionPage() {
           minHeight: "100dvh",
           display: "flex",
           flexDirection: "column",
-          justifyContent: showSummary ? "flex-start" : "center",
+          justifyContent: "center",
           alignItems: "center",
           padding: "20px 20px 32px",
           margin: "0 auto",
@@ -1746,290 +1751,8 @@ export default function SessionPage() {
         }}
       >
         {trial && (isRunning || sessionComplete) && <SessionGazeReadout trial={trial} finished={showSummary} />}
-        {showSummary && trial ? (
-          <button className="button-outline" onClick={() => navigate("/")}>Done</button>
-        ) : showSummary ? (
-          <div className="session-summary">
-            {/* Left column — measured stats, milestones, feeling, note, action.
-                All the "what and how" of the session lives here. */}
-            <div className="session-summary__stats">
-              {/* Hero stat — gaze steadiness when we measured it; otherwise a
-                  duration-centred completion so a camera-free session never
-                  reads as "Longest gaze: 0 sec". */}
-              {gazeSecondsRef.current > 0 ? (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                  <div
-                    style={{
-                      fontFamily: '"Mukta", "DM Sans", sans-serif',
-                      fontWeight: 300,
-                      fontSize: "11px",
-                      letterSpacing: "0.24em",
-                      paddingLeft: "0.24em",
-                      textTransform: "uppercase",
-                      color: "rgba(245, 233, 218, 0.4)",
-                    }}
-                  >
-                    Longest gaze
-                  </div>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
-                    <div
-                      style={{
-                        fontSize: "clamp(48px, 6vw, 68px)",
-                        fontFamily: '"Crimson Text", Georgia, serif',
-                        fontWeight: 400,
-                        color: "rgba(245, 233, 218, 0.95)",
-                        lineHeight: 1,
-                        letterSpacing: "-0.02em",
-                      }}
-                    >
-                      {longestGazeRef.current}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "20px",
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        color: "rgba(245, 233, 218, 0.45)",
-                        lineHeight: 1,
-                      }}
-                    >
-                      sec
-                    </div>
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: '"Mukta", "DM Sans", sans-serif',
-                      fontWeight: 300,
-                      fontSize: "12px",
-                      letterSpacing: "0.06em",
-                      color: "rgba(245, 233, 218, 0.42)",
-                      marginTop: "4px",
-                    }}
-                  >
-                    {(() => {
-                      // History already includes tonight's auto-saved record.
-                      const allHistory = [...loadHistory()];
-                      const sessionN = Math.max(allHistory.length, 1);
-                      const bestEver = Math.max(
-                        longestGazeRef.current,
-                        ...allHistory.map((r) => r.longestGazeSec ?? 0)
-                      );
-                      const blinkPerMin =
-                        gazeSecondsRef.current > 0
-                          ? (blinksDuringGazeRef.current / gazeSecondsRef.current) * 60
-                          : null;
-                      const blinkPart =
-                        blinkPerMin !== null ? `${blinkPerMin.toFixed(1)} blinks/min` : null;
-                      return [
-                        `Session ${sessionN}`,
-                        `${bestEver}s best`,
-                        blinkPart,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                    })()}
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                  <div
-                    style={{
-                      fontFamily: '"Mukta", "DM Sans", sans-serif',
-                      fontWeight: 300,
-                      fontSize: "11px",
-                      letterSpacing: "0.24em",
-                      paddingLeft: "0.24em",
-                      textTransform: "uppercase",
-                      color: "rgba(245, 233, 218, 0.4)",
-                    }}
-                  >
-                    You sat for
-                  </div>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
-                    <div
-                      style={{
-                        fontSize: "clamp(48px, 6vw, 68px)",
-                        fontFamily: '"Crimson Text", Georgia, serif',
-                        fontWeight: 400,
-                        color: "rgba(245, 233, 218, 0.95)",
-                        lineHeight: 1,
-                        letterSpacing: "-0.02em",
-                      }}
-                    >
-                      {Math.max(1, Math.round(elapsedAtEndRef.current / 60))}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "20px",
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        color: "rgba(245, 233, 218, 0.45)",
-                        lineHeight: 1,
-                      }}
-                    >
-                      min
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Milestones — inline under the hero, quiet amber. */}
-              {pendingMilestones.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-                  {pendingMilestones.map((id) => (
-                    <div
-                      key={id}
-                      style={{
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        fontSize: "12px",
-                        letterSpacing: "0.06em",
-                        color: "rgba(255, 179, 71, 0.78)",
-                      }}
-                    >
-                      ★ {milestoneLabel(id)}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* One-tap subjective state — cheapest evidence the practice helps. */}
-              <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-                {(["Calm", "Neutral", "Restless"] as const).map((f) => {
-                  const selected = feeling === f;
-                  return (
-                    <button
-                      key={f}
-                      onClick={() => setFeeling(selected ? "" : f)}
-                      style={{
-                        background: selected ? "rgba(255, 179, 71, 0.16)" : "transparent",
-                        border: selected
-                          ? "1px solid rgba(255,179,71,0.5)"
-                          : "1px solid rgba(245, 233, 218, 0.14)",
-                        color: selected
-                          ? "rgba(255, 220, 170, 0.95)"
-                          : "rgba(217, 203, 184, 0.55)",
-                        padding: "7px 18px",
-                        borderRadius: "999px",
-                        fontSize: "13px",
-                        letterSpacing: "0.06em",
-                        textTransform: "lowercase",
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        cursor: "pointer",
-                        transition: "background 0.2s, color 0.2s, border-color 0.2s",
-                      }}
-                    >
-                      {f.toLowerCase()}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Feedback — no heading, textarea speaks for itself. */}
-              <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                <textarea
-                  value={note}
-                  onChange={(e) => {
-                    setNote(e.target.value);
-                    e.currentTarget.style.height = "auto";
-                    e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
-                  }}
-                  rows={1}
-                  aria-label="Add a note"
-                  placeholder="Add a note"
-                  style={{
-                    width: "100%",
-                    padding: "10px 0",
-                    border: "none",
-                    borderBottom: "1px solid rgba(245, 233, 218, 0.10)",
-                    background: "transparent",
-                    color: "rgba(245, 233, 218, 0.88)",
-                    fontSize: "14px",
-                    lineHeight: 1.65,
-                    fontFamily: '"Mukta", "DM Sans", sans-serif',
-                    fontWeight: 300,
-                    minHeight: "44px",
-                    overflow: "hidden",
-                    resize: "none",
-                    outline: "none",
-                    textAlign: "center",
-                  }}
-                  onFocus={(e) => (e.currentTarget.style.borderBottomColor = "rgba(255,179,71,0.35)")}
-                  onBlur={(e) => (e.currentTarget.style.borderBottomColor = "rgba(245, 233, 218, 0.10)")}
-                />
-                {/* Honest disclosure — the note syncs to the developer. Shown
-                    only once the user starts typing. */}
-                {note.trim().length > 0 && (
-                  <div
-                    style={{
-                      fontFamily: '"Mukta", "DM Sans", sans-serif',
-                      fontSize: "10px",
-                      fontWeight: 300,
-                      color: "rgba(217, 203, 184, 0.38)",
-                      letterSpacing: "0.04em",
-                    }}
-                  >
-                    notes are shared with the developer
-                  </div>
-                )}
-              </div>
-
-              {/* Done — dims on save, no checkmark. */}
-              <button
-                onClick={handleSaveSession}
-                disabled={saved}
-                className="cta-pill"
-              >
-                Done
-              </button>
-            </div>
-
-            {/* Vertical hairline — fades at top/bottom so it doesn't crop the
-                columns like a rule but breathes into the dark field. */}
-            <div className="session-summary__divider" aria-hidden />
-
-            {/* Right column — the daily quote, given its own quiet field
-                to breathe in. Vertically centred so it doesn't stack tight
-                against the top when the left column runs long. */}
-            <div className="session-summary__quote">
-              {(() => {
-                const quote = getQuoteForDay(Math.max(1, getMandalaDay(loadHistory())));
-                return (
-                  <>
-                    <div
-                      style={{
-                        fontFamily: '"Crimson Text", Georgia, serif',
-                        fontStyle: "italic",
-                        fontWeight: 400,
-                        fontSize: "clamp(18px, 1.7vw, 22px)",
-                        lineHeight: 1.7,
-                        color: "rgba(245, 233, 218, 0.82)",
-                        letterSpacing: "0.005em",
-                        marginBottom: "18px",
-                        maxWidth: "26ch",
-                      }}
-                    >
-                      {quote.text}
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        fontSize: "11px",
-                        letterSpacing: "0.16em",
-                        paddingLeft: "0.16em",
-                        textTransform: "lowercase",
-                        color: "rgba(203, 183, 158, 0.5)",
-                      }}
-                    >
-                      {quote.source}
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
-          </div>
+        {showSummary ? (
+          <ClosingScreen saved={saved} allowNote={!trial} onDone={handleDone} />
         ) : (
           <>
             {/* TEMP testing scrubber — pinned to the bottom of the viewport so

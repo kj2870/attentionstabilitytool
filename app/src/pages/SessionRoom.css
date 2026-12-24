@@ -7,3 +7,13 @@
 .session-gaze-readout table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
 .session-gaze-readout table th { font-weight: 400; color: #d4b897; }
 .session-gaze-readout p { margin: .4rem 0; }
+
+.session-closing { display: grid; justify-items: center; gap: 24px; width: min(100%, 36rem); text-align: center; color: #f0e5d2; }
+.session-closing figure { display: grid; gap: 16px; margin: 0 0 12px; }
+.session-closing blockquote { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.35 "Crimson Text", Georgia, serif; text-wrap: balance; }
+.session-closing figcaption, .session-closing__note { font: 400 18px/1.45 "Mukta", sans-serif; color: #c9bba7; }
+.session-closing__note { width: min(100%, 24rem); }
+.session-closing__note summary { width: fit-content; margin: auto; cursor: pointer; text-underline-offset: 4px; }
+.session-closing__note summary:hover { text-decoration: underline; }
+.session-closing__note summary:focus-visible, .session-closing__note textarea:focus-visible { outline: 2px solid #edc386; outline-offset: 4px; }
+.session-closing__note textarea { display: block; box-sizing: border-box; width: 100%; margin: 12px 0 6px; padding: 10px 12px; resize: vertical; color: #efe4d3; background: #17130f; border: 1px solid #776957; border-radius: 4px; font: inherit; }

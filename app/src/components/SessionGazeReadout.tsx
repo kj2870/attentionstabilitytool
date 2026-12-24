@@ -13,7 +13,7 @@ export default function SessionGazeReadout({ trial, finished }: { trial: Session
   const live = results.find(round => round.live);
   return <aside className="session-gaze-readout" aria-label="Gaze test">
     {live && <div>{live.state} · {(live.readable / 1000).toFixed(0)} s readable</div>}
-    <details open={finished || undefined}>
+    <details key={finished ? "finished" : "live"}>
       <summary>Gaze test results</summary>
       <label>Iris tolerance · {threshold.toFixed(3)}
         <input type="range" min=".02" max=".20" step=".005" value={threshold}
