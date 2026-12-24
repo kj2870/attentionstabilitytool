@@ -15,7 +15,7 @@ export default function Layout({ children }: LayoutProps) {
     : [
         { to: "/", label: "Home" },
         { to: "/instructions", label: "Instructions" },
-        { to: "/about", label: "About" },
+        { to: "/record", label: "Record" },
       ];
 
   // Sign-out lives on the Privacy page — no need to duplicate it in the top
@@ -23,7 +23,7 @@ export default function Layout({ children }: LayoutProps) {
   // "History").
   const navRight = RESEARCH_MODE
     ? [{ to: "/privacy", label: "Privacy" }]
-    : [{ to: "/record", label: "Record" }, { to: "/privacy", label: "Privacy" }];
+    : [{ to: "/about", label: "About" }, { to: "/privacy", label: "Privacy" }];
 
   const isSessionRoute = location.pathname === "/session";
 
