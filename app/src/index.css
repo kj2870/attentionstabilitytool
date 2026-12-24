@@ -613,6 +613,10 @@ button.button-outline:not(:disabled):active {
   }
 }
 
+.privacy-section { margin-top: 28px; }
+.privacy-section a { color: #edcf9e; overflow-wrap: anywhere; text-underline-offset: 4px; }
+.privacy-section a:focus-visible { outline: 2px solid #edc386; outline-offset: 4px; }
+
 .privacy-account {
   border-top: 1px solid #544939;
   margin-top: 32px;
