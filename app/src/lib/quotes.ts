@@ -38,8 +38,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Lao Tzu, Tao Te Ching 64 · James Legge translation",
   },
   {
-    text: "Wish the things which happen to be as they are, and you will have a tranquil flow of life.",
-    source: "Epictetus, Enchiridion 8 · George Long translation",
+    text: "Peace may be reached by the even sending forth and control of the life-breath.",
+    source: "Patanjali, Yoga Sutras 1.34 · Charles Johnston translation",
   },
   {
     text: "The posture is steady and easeful.",
@@ -50,8 +50,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Thich Nhat Hanh",
   },
   {
-    text: "Be like the promontory against which the waves continually break, but it stands firm and tames the fury of the water around it.",
-    source: "Marcus Aurelius, Meditations 4.49 · George Long translation",
+    text: "Desires enter his heart, as waters run into the unswelling passive ocean, which, though ever full, yet does not quit its bed.",
+    source: "Bhagavad Gita 2.70 · William Q. Judge translation",
   },
   {
     text: "Wise people, after they have listened to the laws, become serene, like a deep, smooth, and still lake.",
