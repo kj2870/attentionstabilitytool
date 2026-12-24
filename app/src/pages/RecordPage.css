@@ -1,9 +1,13 @@
 .record-landscape { position: fixed; inset: 0; background: #171109; color: #f1e4d0; font: 400 18px/1.4 "Mukta", sans-serif; }
-.record-landscape__art { width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; }
+.record-panorama { display: grid; grid-template-columns: 1fr min(100%, 160dvh) 1fr; height: 100%; }
+.record-edge { width: 100%; height: 100%; min-width: 0; overflow: hidden; grid-row: 1; }
+.record-edge.left { grid-column: 1; }
+.record-edge.right { grid-column: 3; }
+.record-landscape__art { grid-column: 2; grid-row: 1; width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; }
 .record-landscape::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #100c08a8, transparent 16%, transparent 80%, #100c08ae); }
-.record-landscape__footer { position: absolute; z-index: 1; bottom: clamp(24px, 5vh, 60px); left: max(5vw, 24px); right: max(5vw, 24px); display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.record-landscape__footer { position: absolute; z-index: 1; bottom: clamp(14px, 3vh, 30px); left: 50%; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .record-landscape h1, .record-drawer h2, .record-drawer h3, .record-unavailable h1 { font-family: "Crimson Text", Georgia, serif; font-weight: 400; margin: 0; }
-.record-landscape h1 { font-size: clamp(28px, 3.4vw, 48px); text-shadow: 0 1px 7px #120e0a; }
+.record-landscape h1 { font: 400 18px/1.4 "Mukta", sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 1px 7px #120e0a; }
 .record-action { color: #f3e8d6; background: #201910e6; border: 1px solid #a08c70; border-radius: 4px; padding: .48em 1em; font: inherit; cursor: pointer; }
 .record-action:hover { border-color: #e0c8a2; background: #33291d; }
 .record-action:focus-visible, .record-drawer summary:focus-visible { outline: 2px solid #edc386; outline-offset: 4px; }

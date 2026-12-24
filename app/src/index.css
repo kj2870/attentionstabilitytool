@@ -578,7 +578,6 @@ button.button-outline:not(:disabled):active {
   justify-self: center;
 }
 .step-rest {
-  grid-column: 2 / -1;
   max-width: 57ch;
   margin-top: 10px;
   padding-left: 14px;

@@ -434,9 +434,18 @@ export default function HistoryPage() {
   const numeric = (v: number | undefined): v is number => typeof v === "number" && Number.isFinite(v);
   if (RESEARCH_MODE) return <section className="record-unavailable"><h1>Record</h1><p>Hidden in research mode.</p></section>;
 
+  const art = `/record/day-${String(Math.max(1, day)).padStart(2, "0")}.svg`;
   return <section className="record-landscape" aria-label="Practice record">
-    <img className="record-landscape__art" src={`/record/day-${String(Math.max(1, day)).padStart(2, "0")}.svg`}
-      alt={day ? `Growth artwork for day ${day}` : "A seed resting in a clay lamp"} />
+    <div className="record-panorama">
+      {[0, 1439].map(edge => (
+        <svg key={edge} className={edge ? "record-edge right" : "record-edge left"}
+          aria-hidden="true" viewBox={`${edge} 0 1 900`} preserveAspectRatio="none">
+          <image href={art} width="1440" height="900" />
+        </svg>
+      ))}
+      <img className="record-landscape__art" src={art}
+        alt={day ? `Growth artwork for day ${day}` : "A seed resting in a clay lamp"} />
+    </div>
     <div className="record-landscape__footer">
       <h1>{day ? `Day ${day} of 48` : "Your first sit"}</h1>
       <button className="record-action" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>View progress</button>
