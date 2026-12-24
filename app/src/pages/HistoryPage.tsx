@@ -1,7 +1,7 @@
-import { useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./RecordPage.css";
 import { RESEARCH_MODE } from "../lib/presentationMode";
-import { getMandalaDay, loadHistory, type SessionRecord } from "../lib/storage";
+import { getMandalaDay, loadHistory, loadLatestGazeChart, type SessionRecord } from "../lib/storage";
 
 // ---------------------------------------------------------------------------
 function formatDate(iso: string): string {
@@ -406,6 +406,26 @@ function hasCameraReading(session: SessionRecord) {
 
 export default function HistoryPage() {
   const dialog = useRef<HTMLDialogElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [remoteChart, setRemoteChart] = useState<Awaited<ReturnType<typeof loadLatestGazeChart>>>(null);
+  const [chartStatus, setChartStatus] = useState<"idle" | "loading" | "error">("idle");
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function openProgress() {
+    dialog.current?.showModal();
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setChartStatus("loading");
+    try {
+      const chart = await loadLatestGazeChart(controller.signal);
+      if (controller.signal.aborted) return;
+      setRemoteChart(chart);
+      setChartStatus("idle");
+    } catch {
+      if (!controller.signal.aborted) setChartStatus("error");
+    }
+  }
   const history = loadHistory().filter(s => Number.isFinite(Date.parse(s.date)))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const day = getMandalaDay(history);
@@ -429,7 +449,9 @@ export default function HistoryPage() {
   // Older records can contain zero-filled camera fields even with the camera
   // off. Include them in practice totals; only plot confirmed camera activity.
   const measured = history.filter(hasCameraReading);
-  const latestArc = measured.find(s => s.gazeStabilitySamples?.length);
+  const localChart = measured.find(s => s.gazeStabilitySamples?.length);
+  const latestArc = remoteChart && (!localChart || Date.parse(remoteChart.date) > Date.parse(localChart.date))
+    ? remoteChart : localChart;
   const recent = measured.slice(0, 30).reverse();
   const numeric = (v: number | undefined): v is number => typeof v === "number" && Number.isFinite(v);
   if (RESEARCH_MODE) return <section className="record-unavailable"><h1>Record</h1><p>Hidden in research mode.</p></section>;
@@ -448,7 +470,7 @@ export default function HistoryPage() {
     </div>
     <div className="record-landscape__footer">
       <h1>{day ? `Day ${day} of 48` : "Your first sit"}</h1>
-      <button className="record-action" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>View progress</button>
+      <button className="record-action" aria-haspopup="dialog" onClick={() => void openProgress()}>View progress</button>
     </div>
 
     <dialog ref={dialog} className="record-drawer" aria-labelledby="record-progress-title"
@@ -470,6 +492,9 @@ export default function HistoryPage() {
         })}</ol>
         <div className="record-axis"><span>{formatDate(days[0].date.toISOString())}</span><span>Today</span></div>
       </section>
+      {!latestArc && chartStatus !== "idle" && <p role="status">
+        {chartStatus === "loading" ? "Loading gaze chart…" : "Couldn’t load the gaze chart. Reopen progress to retry."}
+      </p>}
       {latestArc?.gazeStabilitySamples && <section>
         <h3>Last measured gaze</h3><p className="record-date">{formatDate(latestArc.date)}</p>
         <GazeSteadinessArc samples={latestArc.gazeStabilitySamples} />

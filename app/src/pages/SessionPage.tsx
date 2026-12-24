@@ -967,7 +967,7 @@ export default function SessionPage() {
   // only in debug panels and the final session record.
   // ---------------------------------------------------------------------------
   useEffect(() => {
-    if (!isRunning || isPaused || !isGazePhase) {
+    if (!cameraStream || !isRunning || isPaused || !isGazePhase) {
       // PAUSE the streak when leaving a gaze phase OR when the session is
       // paused — do NOT reset. Eyes-closed segments and pauses shouldn't
       // break a streak. Only blinks, iris drift, or face loss during gaze
@@ -1087,7 +1087,7 @@ export default function SessionPage() {
     }, 1000);
 
     return () => window.clearInterval(interval);
-  }, [isRunning, isPaused, isGazePhase]);
+  }, [cameraStream, isRunning, isPaused, isGazePhase]);
 
   useEffect(() => {
     attachStreamToVideo(sessionVideoRef.current, cameraStream);
@@ -1511,10 +1511,6 @@ export default function SessionPage() {
     // Fresh run: clear completion bookkeeping from any previous attempt.
     elapsedAtEndRef.current = 0;
     completedRecordRef.current = null;
-
-    if (!cameraStream) {
-      await enableCamera();
-    }
 
     // Keep the display awake for the full session — a laptop dimming the
     // screen mid-gaze kills both the visual and the camera.
@@ -2339,65 +2335,13 @@ export default function SessionPage() {
                     </div>
                   )}
 
-                  {/* Camera framing before the browser permission prompt, and a
-                      gentle note when permission was denied. */}
                   {!cameraStream && !trial && (
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: "8px",
-                        maxWidth: "40ch",
-                        textAlign: "center",
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: "12.5px",
-                          lineHeight: 1.7,
-                          letterSpacing: "0.02em",
-                          color:
-                            cameraState === "denied"
-                              ? "rgba(255, 200, 130, 0.6)"
-                              : "rgba(217, 203, 184, 0.45)",
-                        }}
-                      >
-                        {cameraState === "denied"
-                          ? "Camera is off. You can still begin."
-                          : "Camera optional. Video stays on this device."}
-                      </div>
-                      {cameraState === "denied" && (
-                        <>
-                          <button
-                            onClick={() => void enableCamera()}
-                            style={{
-                              background: "transparent",
-                              border: "1px solid rgba(255,179,71,0.3)",
-                              borderRadius: "999px",
-                              padding: "6px 16px",
-                              fontSize: "12px",
-                              letterSpacing: "0.08em",
-                              textTransform: "lowercase",
-                              color: "rgba(255, 200, 130, 0.75)",
-                              fontFamily: "inherit",
-                              cursor: "pointer",
-                            }}
-                          >
-                            try camera again
-                          </button>
-                          <div
-                            style={{
-                              fontSize: "11px",
-                              lineHeight: 1.6,
-                              color: "rgba(217, 203, 184, 0.35)",
-                            }}
-                          >
-                            If it stays off, allow camera access in your
-                            browser's site settings, then refresh this page.
-                          </div>
-                        </>
-                      )}
+                    <div className="session-camera-choice">
+                      <button type="button" className="button-outline" disabled={cameraState === "requesting"}
+                        onClick={() => void enableCamera()}>
+                        {cameraState === "requesting" ? "Waiting for camera…" : "Enable camera"}
+                      </button>
+                      <small role="status">{cameraError || "Optional. Video stays on this device."}</small>
                     </div>
                   )}
 

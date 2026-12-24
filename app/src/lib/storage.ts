@@ -467,6 +467,29 @@ export async function loadHistoryRemote(): Promise<SessionRecord[]> {
   }));
 }
 
+// Fetch the latest chart only when someone opens their progress drawer.
+export async function loadLatestGazeChart(signal: AbortSignal) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || signal.aborted) return null;
+
+  const { data, error } = await supabase
+    .from("sessions")
+    .select("date, gaze_stability_samples")
+    .eq("user_id", user.id)
+    .not("gaze_stability_samples", "is", null)
+    .neq("gaze_stability_samples", "{}")
+    .or("longest_gaze_sec.gt.0,blink_rate_during_gaze.gt.0,gaze_stability_samples.cs.{1}")
+    .order("date", { ascending: false })
+    .limit(1)
+    .abortSignal(signal)
+    .maybeSingle();
+
+  if (signal.aborted) return null;
+  if (error) throw error;
+  if (!data?.gaze_stability_samples?.length) return null;
+  return { date: data.date as string, gazeStabilitySamples: data.gaze_stability_samples as number[] };
+}
+
 // ---------------------------------------------------------------------------
 // Merge remote history into local storage — called on login so history is
 // available across devices. Deduplicates by session date to avoid doubles.

@@ -17,3 +17,5 @@
 .session-closing__note summary:hover { text-decoration: underline; }
 .session-closing__note summary:focus-visible, .session-closing__note textarea:focus-visible { outline: 2px solid #edc386; outline-offset: 4px; }
 .session-closing__note textarea { display: block; box-sizing: border-box; width: 100%; margin: 12px 0 6px; padding: 10px 12px; resize: vertical; color: #efe4d3; background: #17130f; border: 1px solid #776957; border-radius: 4px; font: inherit; }
+
+.session-camera-choice { display: grid; justify-items: center; gap: 8px; color: #c9bba7; }
