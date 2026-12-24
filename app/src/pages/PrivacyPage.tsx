@@ -1,17 +1,22 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
+import { getActiveProfile } from "../lib/storage";
 
 export default function PrivacyPage() {
   const navigate = useNavigate();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+  const signedIn = !!getActiveProfile();
 
   const handleSignOut = async () => {
+    setSignOutError(false);
     setIsSigningOut(true);
     try {
       await signOut();
       navigate("/onboarding", { replace: true });
     } catch {
+      setSignOutError(true);
       setIsSigningOut(false);
     }
   };
@@ -24,29 +29,34 @@ export default function PrivacyPage() {
         your browser. Video stays on your device.
       </p>
       <p>
-        Google handles sign-in. Drishti saves your practice history in this
-        browser and syncs it to your account through Supabase. It includes
-        session duration, gaze and blink measurements, and any feeling or note
-        you add. The developer can read these records to improve the app.
-        Drishti does not sell them.
+        Google provides sign-in. Drishti uses your account ID to keep your
+        practice separate from other accounts. Supabase stores
+        your account and practice history so it can sync across devices.
       </p>
       <p>
-        When analytics are enabled, PostHog receives events linked to your
-        account ID, including when you start or finish a session, camera use,
-        and your longest steady gaze. It receives no video or note text.
-        When error reporting is enabled, Sentry receives technical diagnostics.
+        Your history includes session duration, any gaze and blink measurements,
+        and any notes you choose to save. The developer can read saved records.
+        Camera test results stay in the tab. Drishti does not sell your data or
+        send usage analytics or crash reports.
       </p>
-      <div className="privacy-account">
-        <p>Signing out keeps your saved history. A copy stays in this browser.</p>
-        <button
-          type="button"
-          onClick={() => void handleSignOut()}
-          disabled={isSigningOut}
-          className="button-outline"
-        >
-          {isSigningOut ? "Signing out…" : "Sign out"}
-        </button>
-      </div>
+      <p>
+        This browser keeps a local copy of your practice and retries pending
+        uploads when you reconnect. Clearing browser data can erase unsynced
+        sessions. It does not delete sessions already saved to your account.
+      </p>
+      <p>
+        Vercel hosts the site. Fonts load from Google. Turning on the camera
+        downloads the face-tracking model from Google and jsDelivr.
+      </p>
+      {signedIn && (
+        <div className="privacy-account">
+          <p>Signing out keeps your saved history. A copy stays in this browser.</p>
+          <button type="button" onClick={() => void handleSignOut()} disabled={isSigningOut} className="button-outline">
+            {isSigningOut ? "Signing out…" : "Sign out"}
+          </button>
+          {signOutError && <p role="status">Couldn’t sign out. Please try again.</p>}
+        </div>
+      )}
     </article>
   );
 }

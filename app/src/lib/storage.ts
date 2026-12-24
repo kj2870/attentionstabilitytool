@@ -33,18 +33,12 @@ export type SessionRecord = {
 
 export type LocalProfile = {
   id: string;
-  username: string;
-  createdAt: string;
-  onboardingComplete: boolean;
-  // First-time gate: false until the user has read the Foundations page.
-  // Optional so older profiles deserialize cleanly; a missing value is
-  // treated as `true` (grandfather) when the profile has history.
-  firstReadComplete?: boolean;
   history: SessionRecord[];
+  pendingSessions?: Record<string, SessionRecord>;
 };
 
 const PROFILES_KEY = "drishti_profiles";
-const ACTIVE_PROFILE_KEY = "drishti_active_profile_id";
+let activeAccountId: string | null = null;
 
 function safeParse<T>(raw: string | null, fallback: T): T {
   if (!raw) return fallback;
@@ -64,159 +58,64 @@ export function saveProfiles(profiles: LocalProfile[]) {
   localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
 }
 
-export function createProfile(params: { username: string }): LocalProfile {
+export function activateProfile(accountId: string) {
   const profiles = loadProfiles();
-
-  const profile: LocalProfile = {
-    id: crypto.randomUUID(),
-    username: params.username.trim(),
-    createdAt: new Date().toISOString(),
-    onboardingComplete: true,
-    firstReadComplete: false,
-    history: [],
-  };
-
-  profiles.push(profile);
-  saveProfiles(profiles);
-  setActiveProfileId(profile.id);
-
-  return profile;
-}
-
-export function getActiveProfileId(): string | null {
-  return localStorage.getItem(ACTIVE_PROFILE_KEY);
-}
-
-export function setActiveProfileId(profileId: string) {
-  localStorage.setItem(ACTIVE_PROFILE_KEY, profileId);
-  invalidateProfileCache();
+  // Legacy profile IDs were random and had no verified account owner.
+  // Keep that data on disk, and rebuild the signed-in view from owned rows.
+  if (!profiles.some(profile => profile.id === accountId)) {
+    profiles.push({ id: accountId, history: [] });
+    saveProfiles(profiles);
+  }
+  activeAccountId = accountId;
 }
 
 export function clearActiveProfile() {
-  localStorage.removeItem(ACTIVE_PROFILE_KEY);
-  invalidateProfileCache();
+  activeAccountId = null;
 }
 
-// Module-level cache for the active profile. Reads avoid re-parsing
-// localStorage on every render (getActiveProfile is called from many places
-// per render); cache is invalidated on any mutation or external storage
-// change.
-let activeProfileCache: LocalProfile | null | undefined;
-
-function invalidateProfileCache() {
-  activeProfileCache = undefined;
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("storage", (e) => {
-    if (e.key === PROFILES_KEY || e.key === ACTIVE_PROFILE_KEY) {
-      invalidateProfileCache();
-    }
-  });
-  window.addEventListener("drishti:profile-updated", invalidateProfileCache);
+function getProfile(accountId: string): LocalProfile | undefined {
+  return loadProfiles().find(profile => profile.id === accountId);
 }
 
 export function getActiveProfile(): LocalProfile | null {
-  if (activeProfileCache !== undefined) return activeProfileCache;
-
-  const activeId = getActiveProfileId();
-  if (!activeId) {
-    activeProfileCache = null;
-    return null;
-  }
-
-  const profiles = loadProfiles();
-  activeProfileCache = profiles.find((profile) => profile.id === activeId) ?? null;
-  return activeProfileCache;
+  return activeAccountId ? getProfile(activeAccountId) ?? null : null;
 }
 
-export function updateActiveProfile(
-  updater: (profile: LocalProfile) => LocalProfile
-) {
-  const activeId = getActiveProfileId();
-  if (!activeId) return;
-
+function updateProfile(accountId: string, updater: (profile: LocalProfile) => LocalProfile) {
+  if (accountId !== activeAccountId) return;
   const profiles = loadProfiles();
-  const index = profiles.findIndex((profile) => profile.id === activeId);
-
+  const index = profiles.findIndex(profile => profile.id === accountId);
   if (index === -1) return;
-
   profiles[index] = updater(profiles[index]);
   saveProfiles(profiles);
-  invalidateProfileCache();
-}
-
-export function hasCompletedOnboarding(): boolean {
-  const activeProfile = getActiveProfile();
-  return activeProfile?.onboardingComplete === true;
+  window.dispatchEvent(new Event("drishti:profile-updated"));
 }
 
 export function loadHistory(): SessionRecord[] {
   return getActiveProfile()?.history ?? [];
 }
 
-// Local + remote history caps are both 200 — keeps them in sync so older
-// remote-only records don't get re-trimmed after a merge.
 const HISTORY_CAP = 200;
 
-export function saveSession(record: SessionRecord) {
-  updateActiveProfile((profile) => ({
+export function saveSession(accountId: string, record: SessionRecord) {
+  updateProfile(accountId, profile => ({
     ...profile,
-    history: [record, ...profile.history].slice(0, HISTORY_CAP),
+    history: [record, ...profile.history.filter(item => item.id !== record.id)].slice(0, HISTORY_CAP),
+    pendingSessions: { ...profile.pendingSessions, [record.id]: record },
   }));
 }
 
-// Patches the note and/or feeling on a locally-saved session record
-// (matched by id). Sessions auto-save at completion; these details come in
-// afterwards from the summary screen.
-export function updateSessionDetailsLocal(
-  id: string,
-  details: { note?: string; feeling?: SessionFeeling }
-) {
-  updateActiveProfile((profile) => ({
-    ...profile,
-    history: profile.history.map((r) =>
-      r.id === id
-        ? {
-            ...r,
-            note: details.note !== undefined ? details.note || undefined : r.note,
-            feeling: details.feeling !== undefined ? details.feeling : r.feeling,
-          }
-        : r
-    ),
-  }));
-}
-
-export function clearHistory() {
-  updateActiveProfile((profile) => ({
-    ...profile,
-    history: [],
-  }));
-}
-
-/**
- * True when the active profile has read the Foundations gate, OR is a
- * grandfathered user (no flag set but has session history). New profiles
- * created after this feature default to `firstReadComplete: false` and
- * must read Foundations once.
- */
-export function hasReadFoundations(): boolean {
-  const profile = getActiveProfile();
-  if (!profile) return false;
-  if (profile.firstReadComplete === true) return true;
-  // Grandfather: any profile with existing sessions skips Foundations.
-  if (profile.firstReadComplete === undefined && profile.history.length > 0) return true;
-  return false;
-}
-
-export function markFoundationsRead() {
-  updateActiveProfile((profile) => ({
-    ...profile,
-    firstReadComplete: true,
-  }));
-  // Notify the app shell so it can re-evaluate the foundations gate without a
-  // page reload. App.tsx listens for this event.
-  window.dispatchEvent(new Event("drishti:profile-updated"));
+export function saveSessionNote(accountId: string, id: string, note: string) {
+  updateProfile(accountId, profile => {
+    const record = profile.pendingSessions?.[id] ?? profile.history.find(item => item.id === id);
+    if (!record) return profile;
+    const updated = { ...record, note };
+    return {
+      ...profile,
+      history: profile.history.map(item => item.id === id ? updated : item),
+      pendingSessions: { ...profile.pendingSessions, [id]: updated },
+    };
+  });
 }
 
 function toLocalDateKey(dateString: string) {
@@ -341,24 +240,12 @@ export function getWeeklyCompletion(
 }
 
 // ---------------------------------------------------------------------------
-// Remote session persistence — saves a completed session to Supabase.
-// Fire-and-forget: always call with `void saveSessionRemote(record)` so the
-// user is never blocked by a network call.
-// ---------------------------------------------------------------------------
-export async function saveSessionRemote(record: SessionRecord): Promise<void> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return; // not logged in; skip silently
-
-  // Send the client-generated UUID as the row id so subsequent updates
-  // (note/feeling patching) can match on a stable, unique key instead of
-  // the date string — which would mismatch on retries or near-simultaneous
-  // saves from two devices.
+// Uploads always use the account that queued the record. Supabase RLS also
+// checks ownership, including when an account changes during a request.
+async function uploadSession(accountId: string, record: SessionRecord) {
   const row = {
     id: record.id,
-    user_id: user.id,
+    user_id: accountId,
     date: record.date,
     duration_min: record.durationMin,
     feeling: record.feeling || null,
@@ -373,83 +260,22 @@ export async function saveSessionRemote(record: SessionRecord): Promise<void> {
     new_milestones: record.newMilestones ?? null,
   };
 
-  // Upsert keeps retries idempotent — a transient network failure that's
-  // already partially landed won't double-insert when we retry.
-  const attempt = () =>
-    supabase.from("sessions").upsert(row, { onConflict: "id" });
-
-  const { error } = await attempt();
-  if (!error) return;
-
-  console.warn(
-    "[Drishti] Remote session save failed, retrying in 2s:",
-    error.message
-  );
-
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-  const { error: retryError } = await attempt();
-  if (retryError) {
-    console.error(
-      "[Drishti] Remote session save failed after retry:",
-      retryError.message
-    );
-  }
+  const { error } = await supabase.from("sessions").upsert(row, { onConflict: "id" });
+  if (error) throw error;
 }
 
-// ---------------------------------------------------------------------------
-// Attach/replace the note and/or feeling on an already-saved remote session.
-// Sessions auto-save at completion (before the summary screen), so these are
-// patched in afterwards. Matched on row id — the client-generated UUID is
-// stable, unique, and avoids the race conditions of date-string matching.
-// ---------------------------------------------------------------------------
-export async function updateSessionDetailsRemote(
-  id: string,
-  details: { note?: string; feeling?: SessionFeeling }
-): Promise<void> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return;
-
-  const patch: Record<string, string | null> = {};
-  if (details.note !== undefined) patch.note = details.note || null;
-  if (details.feeling !== undefined) patch.feeling = details.feeling || null;
-  if (Object.keys(patch).length === 0) return;
-
-  const { error } = await supabase
-    .from("sessions")
-    .update(patch)
-    .eq("user_id", user.id)
-    .eq("id", id);
-
-  if (error) {
-    console.error("[Drishti] Remote session update failed:", error.message);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Remote history load — fetches all sessions for the logged-in user.
-// Explicitly excludes gaze_stability_samples (the heaviest column, ~3KB of
-// integers per row) — it's only needed when rendering a single sit's arc,
-// not for the history list. Cuts egress by ~80%.
-// ---------------------------------------------------------------------------
-export async function loadHistoryRemote(): Promise<SessionRecord[]> {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return [];
-
+// The list stays light. The progress drawer requests the latest gaze trace separately.
+async function loadHistoryRemote(accountId: string): Promise<SessionRecord[]> {
   const { data, error } = await supabase
     .from("sessions")
     .select(
       "id, date, duration_min, feeling, blink_count, avg_drift, avg_recovery, longest_gaze_sec, total_stillness_sec, blink_rate_during_gaze, note, new_milestones"
     )
-    .eq("user_id", user.id)
+    .eq("user_id", accountId)
     .order("created_at", { ascending: false })
     .limit(HISTORY_CAP);
 
-  if (error) {
-    console.error("[Drishti] Remote history load failed:", error.message);
-    return [];
-  }
+  if (error) throw error;
 
   return (data ?? []).map((row) => ({
     id: row.id as string,
@@ -468,14 +294,14 @@ export async function loadHistoryRemote(): Promise<SessionRecord[]> {
 }
 
 // Fetch the latest chart only when someone opens their progress drawer.
-export async function loadLatestGazeChart(signal: AbortSignal) {
+export async function loadLatestGazeChart(accountId: string, signal: AbortSignal) {
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || signal.aborted) return null;
+  if (user?.id !== accountId || activeAccountId !== accountId || signal.aborted) return null;
 
   const { data, error } = await supabase
     .from("sessions")
     .select("date, gaze_stability_samples")
-    .eq("user_id", user.id)
+    .eq("user_id", accountId)
     .not("gaze_stability_samples", "is", null)
     .neq("gaze_stability_samples", "{}")
     .or("longest_gaze_sec.gt.0,blink_rate_during_gaze.gt.0,gaze_stability_samples.cs.{1}")
@@ -491,27 +317,55 @@ export async function loadLatestGazeChart(signal: AbortSignal) {
 }
 
 // ---------------------------------------------------------------------------
-// Merge remote history into local storage — called on login so history is
-// available across devices. Deduplicates by session date to avoid doubles.
-// ---------------------------------------------------------------------------
-export async function mergeRemoteHistory(): Promise<void> {
-  const remote = await loadHistoryRemote();
-  if (remote.length === 0) return;
+// Serialize uploads and merges per account, so a refresh cannot overwrite a
+// pending edit. Failed rows stay in the browser queue for the next retry.
+const syncs = new Map<string, Promise<void>>();
 
-  const local = loadHistory();
-  // Dedupe by record id — stable, unique, and consistent with how the
-  // remote insert/update path now matches rows.
-  const localIds = new Set(local.map((r) => r.id));
+export function syncHistory(accountId: string): Promise<void> {
+  const previous = syncs.get(accountId) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(() => syncAccount(accountId));
+  syncs.set(accountId, next);
+  void next.finally(() => {
+    if (syncs.get(accountId) === next) syncs.delete(accountId);
+  }).catch(() => {});
+  return next;
+}
 
-  const newRecords = remote.filter((r) => !localIds.has(r.id));
-  if (newRecords.length === 0) return;
+async function syncAccount(accountId: string) {
+  if (activeAccountId !== accountId) return;
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (user?.id !== accountId || activeAccountId !== accountId) return;
 
-  updateActiveProfile((profile) => ({
-    ...profile,
-    history: [...newRecords, ...profile.history]
-      .sort((a, b) => (a.date < b.date ? 1 : -1))
-      .slice(0, HISTORY_CAP),
-  }));
+  for (const record of Object.values(getProfile(accountId)?.pendingSessions ?? {})) {
+    if (activeAccountId !== accountId) return;
+    await uploadSession(accountId, record);
+    updateProfile(accountId, profile => {
+      const pendingSessions = { ...profile.pendingSessions };
+      // A note may have been added while the original record was uploading.
+      if (JSON.stringify(pendingSessions[record.id]) === JSON.stringify(record)) {
+        delete pendingSessions[record.id];
+      }
+      return { ...profile, pendingSessions };
+    });
+  }
+
+  if (activeAccountId !== accountId) return;
+  const remote = await loadHistoryRemote(accountId);
+  updateProfile(accountId, profile => {
+    const byId = new Map(profile.history.map(record => [record.id, record]));
+    for (const record of remote) {
+      if (!profile.pendingSessions?.[record.id]) {
+        byId.set(record.id, { ...byId.get(record.id), ...record });
+      }
+    }
+    return {
+      ...profile,
+      history: [...byId.values()]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, HISTORY_CAP),
+    };
+  });
 }
 
 export function getMandalaDay(records: SessionRecord[] = loadHistory()) {

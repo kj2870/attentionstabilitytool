@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./RecordPage.css";
 import { RESEARCH_MODE } from "../lib/presentationMode";
-import { getMandalaDay, loadHistory, loadLatestGazeChart, type SessionRecord } from "../lib/storage";
+import { getActiveProfile, getMandalaDay, loadHistory, loadLatestGazeChart, syncHistory, type SessionRecord } from "../lib/storage";
 
 // ---------------------------------------------------------------------------
 function formatDate(iso: string): string {
@@ -404,21 +404,32 @@ function hasCameraReading(session: SessionRecord) {
     session.gazeStabilitySamples?.includes(1) === true;
 }
 
-export default function HistoryPage() {
+export default function HistoryPage({ accountId }: { accountId: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
   const [remoteChart, setRemoteChart] = useState<Awaited<ReturnType<typeof loadLatestGazeChart>>>(null);
   const [chartStatus, setChartStatus] = useState<"idle" | "loading" | "error">("idle");
-  useEffect(() => () => request.current?.abort(), []);
+  const [, refreshHistory] = useState(0);
+  useEffect(() => {
+    const refresh = () => refreshHistory(value => value + 1);
+    window.addEventListener("drishti:profile-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      request.current?.abort();
+      window.removeEventListener("drishti:profile-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
 
   async function openProgress() {
     dialog.current?.showModal();
+    void syncHistory(accountId).catch(() => {});
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setChartStatus("loading");
     try {
-      const chart = await loadLatestGazeChart(controller.signal);
+      const chart = await loadLatestGazeChart(accountId, controller.signal);
       if (controller.signal.aborted) return;
       setRemoteChart(chart);
       setChartStatus("idle");
@@ -429,6 +440,7 @@ export default function HistoryPage() {
   const history = loadHistory().filter(s => Number.isFinite(Date.parse(s.date)))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   const day = getMandalaDay(history);
+  const pendingCount = Object.keys(getActiveProfile()?.pendingSessions ?? {}).length;
   const days = Array.from({ length: 14 }, (_, i) => {
     const date = new Date();
     date.setHours(12, 0, 0, 0);
@@ -481,6 +493,7 @@ export default function HistoryPage() {
       }}>
       <header><h2 id="record-progress-title">Your practice</h2>
         <button className="record-action" onClick={() => dialog.current?.close()}>Close</button></header>
+      {pendingCount > 0 && <p role="status">Saved on this device. {pendingCount === 1 ? "1 sit is" : `${pendingCount} sits are`} waiting to sync.</p>}
       <section aria-labelledby="record-fortnight">
         <h3 id="record-fortnight">Last 14 days</h3>
         <div className="record-totals"><div><strong>{daysPracticed}</strong> days practiced</div><div><strong>{minutes}</strong> minutes</div></div>

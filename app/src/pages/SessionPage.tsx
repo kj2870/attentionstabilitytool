@@ -20,13 +20,11 @@ import {
   getMandalaDay,
   loadHistory,
   saveSession,
-  saveSessionRemote,
-  updateSessionDetailsLocal,
-  updateSessionDetailsRemote,
+  saveSessionNote,
+  syncHistory,
   type SessionRecord,
 } from "../lib/storage";
 import { getQuoteForDay } from "../lib/quotes";
-import { track } from "../lib/analytics";
 import { detectNewlyUnlocked } from "../lib/milestones";
 import { SessionAudioController } from "../lib/sessionAudio";
 import {
@@ -474,7 +472,7 @@ function ClosingScreen({ allowNote, saved, onDone }: {
   );
 }
 
-export default function SessionPage() {
+export default function SessionPage({ accountId }: { accountId: string }) {
   const navigate = useNavigate();
   const script = useMemo(() => createSessionScript(), []);
   const totalDuration = useMemo(() => getScriptTotalDuration(script), [script]);
@@ -606,7 +604,6 @@ export default function SessionPage() {
   const elapsedAtEndRef = useRef(0);
   // The record auto-saved at completion. Also acts as a once-guard so the
   // completion effect can't double-save (React StrictMode re-runs effects).
-  const remoteSaveRef = useRef<Promise<void> | null>(null);
   const completedRecordRef = useRef<SessionRecord | null>(null);
   // Keeps the laptop display awake for the duration of the session.
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
@@ -921,15 +918,9 @@ export default function SessionPage() {
     if (unlocked.length > 0) record.newMilestones = unlocked;
 
     completedRecordRef.current = record;
-    saveSession(record);            // local cache — instant
-    remoteSaveRef.current = saveSessionRemote(record).catch(error => console.error("Session sync failed", error));
+    saveSession(accountId, record);
+    void syncHistory(accountId).catch(() => {});
 
-    track("sit_completed", {
-      duration_min: record.durationMin,
-      full_session: elapsedAtEndRef.current >= totalDuration,
-      had_camera: gazeSecondsRef.current > 0,
-      longest_gaze_sec: record.longestGazeSec ?? 0,
-    });
   }, [sessionComplete]);
 
 
@@ -1521,7 +1512,6 @@ export default function SessionPage() {
     }
 
     setIsRunning(true);
-    if (!trial) track("sit_started", { with_camera: !!cameraStream });
     await audioRef.current.playStartGong(settings);
   };
 
@@ -1535,10 +1525,6 @@ export default function SessionPage() {
   const handleEndEarly = () => {
     if (!isRunning) return;
     elapsedAtEndRef.current = elapsedSeconds;
-    if (!trial) track("sit_ended_early", {
-      elapsed_sec: elapsedSeconds,
-      phase: currentPhase?.visualMode ?? "unknown",
-    });
     setIsRunning(false);
     setIsPaused(false);
     setSessionComplete(true);
@@ -1549,12 +1535,8 @@ export default function SessionPage() {
     setSaved(true);
     const record = completedRecordRef.current;
     if (record && note.trim()) {
-      const details = { note: note.trim() };
-      updateSessionDetailsLocal(record.id, details);
-      void Promise.resolve(remoteSaveRef.current)
-        .then(() => updateSessionDetailsRemote(record.id, details))
-        .catch(error => console.error("Session note sync failed", error));
-      track("note_submitted", { has_note: true, has_feeling: false });
+      saveSessionNote(accountId, record.id, note.trim());
+      void syncHistory(accountId).catch(() => {});
     }
     navigate("/record", { replace: true });
   };

@@ -1,21 +1,15 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import brassDiya from "../assets/brass-diya.webp";
 import { signInWithGoogle } from "../lib/auth";
-import { track } from "../lib/analytics";
 
 export default function OnboardingPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState("");
 
-  useEffect(() => {
-    track("landing_viewed");
-  }, []);
-
   const handleGoogleSignIn = async () => {
     setIsLoading(true);
     setAuthError("");
-    track("signin_started");
     try {
       await signInWithGoogle();
     } catch {

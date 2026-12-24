@@ -24,16 +24,6 @@
   font-display: block;
 }
 
-/* Samarkan — devanagari-styled latin display face, used only for the
-   "drishti" wordmark. Shareware (Titivillus Foundry). */
-@font-face {
-  font-family: "Samarkan";
-  src: url("./assets/fonts/Samarkan.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: block;
-}
-
 :root {
   --bg: #0e0e10;
   --text: #f5e9da;
@@ -195,7 +185,7 @@ nav a:active {
   box-shadow: 0 10px 24px rgba(255, 179, 71, 0.2);
 }
 
-/* Unified meditative pill — single primary CTA used on landing, foundations,
+/* Unified meditative pill — single primary CTA used on older screens,
    login, home, and end-of-session. Replaces the prior mix of three styles. */
 .cta-pill {
   display: inline-flex;
@@ -400,7 +390,7 @@ nav a:active {
 
 .practice-home h1 {
   margin: clamp(24px, 4.5dvh, 44px) 0 0;
-  font: 400 clamp(62px, 8vh, 76px)/1.08 "Samarkan", Georgia, serif;
+  font: 400 clamp(62px, 8vh, 76px)/1.08 "Crimson Text", Georgia, serif;
   letter-spacing: .025em;
   color: #f5e9d7;
 }

@@ -12,13 +12,10 @@ import SessionPage from "./pages/SessionPage";
 import OnboardingPage from "./pages/OnboardingPage";
 import LoginPage from "./pages/LoginPage";
 import InstructionsPage from "./pages/InstructionsPage";
-import FoundationsPage from "./pages/FoundationsPage";
 import PublicPageNav from "./components/PublicPageNav";
 import MeditationBackground from "./components/MeditationBackground";
 import { supabase } from "./lib/supabase";
-import { syncLocalProfileFromUser } from "./lib/auth";
-import { identifyUser, resetAnalyticsIdentity, track } from "./lib/analytics";
-import { getActiveProfile, hasCompletedOnboarding, hasReadFoundations } from "./lib/storage";
+import { activateProfile, clearActiveProfile, syncHistory } from "./lib/storage";
 
 // ---------------------------------------------------------------------------
 // Routes rendered when the user is NOT authenticated.
@@ -29,6 +26,7 @@ function UnauthRoutes() {
   // from the landing without requiring sign-in.
   const unauthPaths = [
     "/onboarding",
+    "/foundations",
     "/login",
     "/instructions",
     "/about",
@@ -52,6 +50,7 @@ function UnauthRoutes() {
       {showBack && <PublicPageNav />}
       <div className="route-fade-in">
         <Routes>
+          <Route path="/foundations" element={<Navigate to="/instructions" replace />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -67,37 +66,15 @@ function UnauthRoutes() {
 }
 
 // ---------------------------------------------------------------------------
-// One-time foundations gate — shown after sign-in until the user has read
-// the foundations page. Grandfathered users (with existing history) skip it.
-// ---------------------------------------------------------------------------
-function FoundationsGate() {
-  const location = useLocation();
-  // Allow the foundations page itself; everything else routes back to it.
-  if (location.pathname !== "/foundations") {
-    return <Navigate to="/foundations" replace />;
-  }
-  return (
-    <MeditationBackground>
-      <div className="route-fade-in">
-        <Routes>
-          <Route path="/foundations" element={<FoundationsPage />} />
-          <Route path="*" element={<Navigate to="/foundations" replace />} />
-        </Routes>
-      </div>
-    </MeditationBackground>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Routes rendered when the user IS authenticated.
 // ---------------------------------------------------------------------------
-function AuthedRoutes() {
+function AuthedRoutes({ accountId }: { accountId: string }) {
   return (
     <Layout>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/session" element={<SessionPage />} />
-        <Route path="/record" element={<HistoryPage />} />
+        <Route path="/session" element={<SessionPage accountId={accountId} />} />
+        <Route path="/record" element={<HistoryPage accountId={accountId} />} />
         {/* Back-compat: old bookmarks to /history now resolve to /record. */}
         <Route path="/history" element={<Navigate to="/record" replace />} />
         <Route path="/instructions" element={<InstructionsPage />} />
@@ -120,47 +97,32 @@ function AuthedRoutes() {
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  // Bump-counter that forces App to re-derive needsFoundations from
-  // localStorage. markFoundationsRead() dispatches a custom event that
-  // increments this; otherwise React has no way to know the profile JSON
-  // in localStorage changed.
-  const [profileTick, setProfileTick] = useState(0);
-
   useEffect(() => {
-    const onProfileUpdate = () => setProfileTick((n) => n + 1);
-    window.addEventListener("drishti:profile-updated", onProfileUpdate);
-    return () =>
-      window.removeEventListener("drishti:profile-updated", onProfileUpdate);
-  }, []);
-
-  useEffect(() => {
-    // Resolve the existing session on first load.
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      const u = session?.user ?? null;
-      if (u) {
-        await syncLocalProfileFromUser(u);
-        identifyUser(u.id);
-      }
-      setUser(u);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+      if (nextUser) activateProfile(nextUser.id);
+      else clearActiveProfile();
+      setUser(nextUser);
       setAuthReady(true);
     });
-
-    // Keep user state in sync with any auth event (login, logout, token refresh).
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        const u = session?.user ?? null;
-        if (u) {
-          void syncLocalProfileFromUser(u);
-          identifyUser(u.id);
-          if (event === "SIGNED_IN") track("signin_completed");
-        }
-        if (event === "SIGNED_OUT") resetAnalyticsIdentity();
-        setUser(u);
-      }
-    );
-
     return () => subscription.unsubscribe();
   }, []);
+
+  const accountId = user?.id;
+  useEffect(() => {
+    if (!accountId) return;
+    function sync() {
+      if (accountId) void syncHistory(accountId).catch(() => {});
+    }
+    // Keep Supabase requests outside the synchronous auth callback.
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("focus", sync);
+    };
+  }, [accountId]);
 
   // Hold render until Supabase has resolved the initial session —
   // prevents a flash of the onboarding screen for logged-in users.
@@ -182,19 +144,9 @@ export default function App() {
     );
   }
 
-  // profileTick is read so React tracks it as a re-render trigger — the
-  // localStorage-backed helpers below don't otherwise create a dep.
-  void profileTick;
-  const activeProfile = getActiveProfile();
-  const onboardingComplete = hasCompletedOnboarding();
-  const isAuthenticated = !!user && !!activeProfile && onboardingComplete;
-  const needsFoundations = isAuthenticated && !hasReadFoundations();
-
   return (
     <>
-      {!isAuthenticated && <UnauthRoutes />}
-      {isAuthenticated && needsFoundations && <FoundationsGate />}
-      {isAuthenticated && !needsFoundations && <AuthedRoutes />}
+      {accountId ? <AuthedRoutes key={accountId} accountId={accountId} /> : <UnauthRoutes />}
       <InstallPrompt />
       <UpdateBanner />
     </>
