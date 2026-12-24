@@ -1,0 +1,9 @@
+.session-room { font-family: "Mukta", sans-serif; }
+.session-room button, .session-room textarea, .session-room input { font-family: inherit; }
+.session-trial-toggle { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
+.session-gaze-readout { position: fixed; right: 1.25rem; top: 1rem; z-index: 42; max-width: 19rem; background: #19150fee; color: #e4d7c5; padding: .5rem .8rem; border-radius: .35rem; font-size: 1rem; }
+.session-gaze-readout summary { cursor: pointer; }
+.session-gaze-readout label { display: grid; margin: .5rem 0; }
+.session-gaze-readout table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+.session-gaze-readout table th { font-weight: 400; color: #d4b897; }
+.session-gaze-readout p { margin: .4rem 0; }

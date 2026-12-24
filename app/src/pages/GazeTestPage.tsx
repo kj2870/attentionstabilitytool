@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { SessionFaceLandmarker, type EyeMetricsSnapshot } from "../lib/faceLandmarks";
+import { SessionFaceLandmarker } from "../lib/faceLandmarks";
+import { measurement } from "../lib/gazeMeasurement";
 import { calibrate, ROUND, scoreMinute, type Frame, type Gaze } from "../lib/steadyMinute";
 import diya from "../assets/brass-diya.webp";
 import "./GazeTestPage.css";
 
 type Phase = "idle" | "starting" | "calibrating" | "running" | "done";
-function measurement(s: EyeMetricsSnapshot | null): Gaze | null {
-  if (!s?.facePresent || !s.irisAvailable || !s.headPoseAvailable) return null;
-  const gaze = { x: s.irisX, y: s.irisY, ear: s.earAvg, yaw: s.headYaw, pitch: s.headPitch, roll: s.headRoll };
-  return Object.values(gaze).every(Number.isFinite) ? gaze : null;
-}
-
 export default function GazeTestPage() {
   const video = useRef<HTMLVideoElement>(null);
   const release = useRef<(() => void) | null>(null);

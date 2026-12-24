@@ -46,7 +46,7 @@ export function createSessionScript(): SessionPhase[] {
       id: "settle-1",
       label: "Settle",
       durationSec: 15,
-      instruction: "Sit tall. Uncross your arms and legs. Place the device at eye level.",
+      instruction: "Sit tall. Uncross your arms and legs.",
       visualMode: "settle",
     },
     {

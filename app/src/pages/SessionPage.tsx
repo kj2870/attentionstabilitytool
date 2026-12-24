@@ -1,5 +1,9 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+﻿import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import SessionGazeReadout from "../components/SessionGazeReadout";
+import { SessionGazeTrial } from "../lib/sessionGazeTrial";
+import { measurement } from "../lib/gazeMeasurement";
+import "./SessionRoom.css";
 import MeditationBackground from "../components/MeditationBackground";
 import BodyGuideOverlay from "../components/BodyGuideOverlay";
 import BreathGuide from "../components/BreathGuide";
@@ -215,9 +219,9 @@ function attachStreamToVideo(
   });
 }
 
-// In the body phase, first 8 seconds are clench and last 4 are release.
+// In the body phase, first 8 seconds are tense and last 4 are release.
 function getBodyCue(phaseSecondsLeft: number) {
-  return phaseSecondsLeft > 4 ? "Clench" : "Release";
+  return phaseSecondsLeft > 4 ? "Tense" : "Release";
 }
 
 type CameraState = "idle" | "requesting" | "granted" | "denied" | "error";
@@ -615,8 +619,17 @@ export default function SessionPage() {
     []
   );
 
+  const [trial, setTrial] = useState<SessionGazeTrial | null>(null);
+  const [trialReady, setTrialReady] = useState(false);
+  const [seekVersion, setSeekVersion] = useState(0);
+  const liveContext = useRef({ trial, isRunning, sessionComplete, mode: "" });
+
   const scrubToElapsed = useCallback(
     (targetElapsed: number) => {
+      if (trial) {
+        trial.seek();
+        setSeekVersion(n => n + 1);
+      }
       let acc = 0;
       for (let i = 0; i < script.length; i++) {
         const phase = script[i];
@@ -628,7 +641,7 @@ export default function SessionPage() {
         acc += phase.durationSec;
       }
     },
-    [script]
+    [script, trial]
   );
 
   const currentPhase: SessionPhase | undefined = script[phaseIndex];
@@ -650,7 +663,19 @@ export default function SessionPage() {
   const isBreathPhase = currentPhase?.visualMode === "breath";
   const isEyesClosedPhase = currentPhase?.visualMode === "eyesClosed";
   const isIntegratePhase = currentPhase?.visualMode === "integrate";
-  const showDiya = isGazePhase;
+  const calibratingTrial = !!trial && !isRunning && !sessionComplete;
+  const showDiya = isGazePhase || calibratingTrial;
+  const roundId = isRunning && isGazePhase ? currentPhase.id : "";
+  useLayoutEffect(() => {
+    liveContext.current = { trial, isRunning, sessionComplete, mode: currentPhase?.visualMode ?? "" };
+  }, [trial, isRunning, sessionComplete, currentPhase]);
+  useLayoutEffect(() => {
+    if (!trial) return;
+    const sync = () => trial.setRound(roundId, !isPaused && !document.hidden, performance.now());
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [trial, roundId, isPaused, seekVersion]);
   // Start pre-darkening only in the last 3s of the final exhale so the
   // backdrop's 2.4s fade completes as the diya begins its own 2.4s bloom-in.
   // The flame arrives INTO darkness instead of appearing after darkness.
@@ -666,6 +691,7 @@ export default function SessionPage() {
   };
 
   const disableCamera = () => {
+    cameraRequest.current++;
     stopCameraStream(cameraStream);
     setCameraStream(null);
     setCameraState("idle");
@@ -704,8 +730,11 @@ export default function SessionPage() {
   };
 
   // Requests webcam access and stores stream state for preview/detection loops.
+  const cameraRequest = useRef(0);
+  useEffect(() => () => { cameraRequest.current++; }, []);
   const enableCamera = async () => {
     if (cameraStream) return;
+    const request = ++cameraRequest.current;
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraState("error");
@@ -724,9 +753,14 @@ export default function SessionPage() {
         audio: false,
       });
 
+      if (request !== cameraRequest.current) {
+        stopCameraStream(stream);
+        return;
+      }
       setCameraStream(stream);
       setCameraState("granted");
     } catch (error) {
+      if (request !== cameraRequest.current) return;
       console.error("Camera access failed:", error);
 
       if (error instanceof DOMException && error.name === "NotAllowedError") {
@@ -840,6 +874,7 @@ export default function SessionPage() {
       wakeLockRef.current = null;
     }
 
+    if (trial) return;
     const history = loadHistory();
     const record: SessionRecord = {
       id: crypto.randomUUID(),
@@ -1156,6 +1191,12 @@ export default function SessionPage() {
     let frameId = 0;
     let cancelled = false;
 
+    const video = sessionVideoRef.current;
+    if (!video) return;
+    const freshCallbacks = typeof video.requestVideoFrameCallback === "function";
+    function schedule() {
+      frameId = freshCallbacks ? video!.requestVideoFrameCallback(tick) : window.requestAnimationFrame(tick);
+    }
     const tick = () => {
       if (cancelled) return;
 
@@ -1164,6 +1205,17 @@ export default function SessionPage() {
       if (activeVideo) {
         const snapshot = faceLandmarkerRef.current.detect(activeVideo);
 
+        const context = liveContext.current;
+        if (context.trial && freshCallbacks && !document.hidden) {
+          const now = performance.now();
+          const gaze = measurement(snapshot);
+          if (!context.isRunning && !context.sessionComplete && !context.trial.ready) {
+            context.trial.calibrateFrame(now, gaze);
+            if (context.trial.ready) setTrialReady(true);
+          } else {
+            context.trial.sample(now, gaze);
+          }
+        }
         if (snapshot) {
           setEyeSnapshot(snapshot);
 
@@ -1185,7 +1237,7 @@ export default function SessionPage() {
 
             // --- Phase 1 gaze tracking ---
             // Collect iris + head pose samples during settle phase for baseline calibration.
-            if (isRunning && currentPhase?.visualMode === "settle") {
+            if (context.isRunning && context.mode === "settle") {
               if (snapshot.irisAvailable) {
                 settleIrisSamplesRef.current.push({
                   x: snapshot.irisX,
@@ -1221,7 +1273,7 @@ export default function SessionPage() {
             // iris + head samples so the user can see a "Ready" indicator
             // before they click Start Session.
             if (
-              !isRunning &&
+              !context.isRunning &&
               !irisBaselineRef.current &&
               snapshot.irisAvailable &&
               snapshot.headPoseAvailable
@@ -1293,14 +1345,15 @@ export default function SessionPage() {
         }
       }
 
-      frameId = window.requestAnimationFrame(tick);
+      schedule();
     };
 
-    frameId = window.requestAnimationFrame(tick);
+    schedule();
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frameId);
+      if (freshCallbacks) video.cancelVideoFrameCallback(frameId);
+      else window.cancelAnimationFrame(frameId);
     };
   }, [cameraStream]);
 
@@ -1457,7 +1510,7 @@ export default function SessionPage() {
     }
 
     setIsRunning(true);
-    track("sit_started", { with_camera: !!cameraStream });
+    if (!trial) track("sit_started", { with_camera: !!cameraStream });
     await audioRef.current.playStartGong(settings);
   };
 
@@ -1471,7 +1524,7 @@ export default function SessionPage() {
   const handleEndEarly = () => {
     if (!isRunning) return;
     elapsedAtEndRef.current = elapsedSeconds;
-    track("sit_ended_early", {
+    if (!trial) track("sit_ended_early", {
       elapsed_sec: elapsedSeconds,
       phase: currentPhase?.visualMode ?? "unknown",
     });
@@ -1518,7 +1571,7 @@ export default function SessionPage() {
       ? BODY_REGION_LABELS[currentPhase.bodyRegion]
       : "";
 
-  const primaryInstruction = sessionComplete
+  const primaryInstruction = calibratingTrial ? (trialReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your laptop at eye level." : sessionComplete
     ? ""
     : isBodyPhase || isGazePhase || isEyesClosedPhase || isIntegratePhase
     ? ""
@@ -1679,7 +1732,7 @@ export default function SessionPage() {
         }}
       />
       <div
-        className="page-shell mobile-stack"
+        className="page-shell mobile-stack session-room"
         style={{
           minHeight: "100dvh",
           display: "flex",
@@ -1692,7 +1745,10 @@ export default function SessionPage() {
           zIndex: 1,
         }}
       >
-        {showSummary ? (
+        {trial && (isRunning || sessionComplete) && <SessionGazeReadout trial={trial} finished={showSummary} />}
+        {showSummary && trial ? (
+          <button className="button-outline" onClick={() => navigate("/")}>Done</button>
+        ) : showSummary ? (
           <div className="session-summary">
             {/* Left column — measured stats, milestones, feeling, note, action.
                 All the "what and how" of the session lives here. */}
@@ -1719,7 +1775,7 @@ export default function SessionPage() {
                     <div
                       style={{
                         fontSize: "clamp(48px, 6vw, 68px)",
-                        fontFamily: '"Playfair Display", Georgia, serif',
+                        fontFamily: '"Crimson Text", Georgia, serif',
                         fontWeight: 400,
                         color: "rgba(245, 233, 218, 0.95)",
                         lineHeight: 1,
@@ -1793,7 +1849,7 @@ export default function SessionPage() {
                     <div
                       style={{
                         fontSize: "clamp(48px, 6vw, 68px)",
-                        fontFamily: '"Playfair Display", Georgia, serif',
+                        fontFamily: '"Crimson Text", Georgia, serif',
                         fontWeight: 400,
                         color: "rgba(245, 233, 218, 0.95)",
                         lineHeight: 1,
@@ -1880,7 +1936,8 @@ export default function SessionPage() {
                     e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
                   }}
                   rows={1}
-                  placeholder="Insights from session?"
+                  aria-label="Add a note"
+                  placeholder="Add a note"
                   style={{
                     width: "100%",
                     padding: "10px 0",
@@ -1942,7 +1999,7 @@ export default function SessionPage() {
                   <>
                     <div
                       style={{
-                        fontFamily: '"Playfair Display", Georgia, serif',
+                        fontFamily: '"Crimson Text", Georgia, serif',
                         fontStyle: "italic",
                         fontWeight: 400,
                         fontSize: "clamp(18px, 1.7vw, 22px)",
@@ -2005,9 +2062,7 @@ export default function SessionPage() {
                   {Math.floor(elapsedSeconds / 60)}:
                   {String(elapsedSeconds % 60).padStart(2, "0")}
                 </span>
-                <span style={{ color: "rgba(255,179,71,0.8)" }}>
-                  {currentPhase?.label ?? "—"}
-                </span>
+
                 <span>
                   {Math.floor(totalDuration / 60)}:
                   {String(totalDuration % 60).padStart(2, "0")}
@@ -2018,6 +2073,7 @@ export default function SessionPage() {
                 min={0}
                 max={totalDuration}
                 value={elapsedSeconds}
+                aria-label="Session position"
                 onChange={(e) => scrubToElapsed(Number(e.target.value))}
                 style={{ width: "100%", accentColor: "#ffb347", cursor: "pointer" }}
               />
@@ -2048,7 +2104,7 @@ export default function SessionPage() {
                     padding: "10px 28px",
                     borderRadius: "999px",
                     fontSize: "13px",
-                    letterSpacing: "0.18em",
+                    letterSpacing: "normal",
                     textTransform: "lowercase",
                     fontFamily: "inherit",
                     cursor: "pointer",
@@ -2127,7 +2183,7 @@ export default function SessionPage() {
               </div>
             )}
 
-            {((!isRunning && (cameraStream || cameraState === "requesting")) || (isRunning && isDebugMode)) && (
+            {(cameraStream || cameraState === "requesting") && (
               <div
                 style={{
                   position: "fixed",
@@ -2139,12 +2195,14 @@ export default function SessionPage() {
                   border: "1px solid rgba(255,179,71,0.18)",
                   boxShadow: "0 10px 30px rgba(0,0,0,0.32)",
                   zIndex: 40,
-                  opacity: cameraError ? 0.45 : 0.78,
+                  ...(isRunning && !isDebugMode ? { width: 1, height: 1, pointerEvents: "none" as const } : {}),
+                  opacity: isRunning && !isDebugMode ? 0.01 : cameraError ? 0.45 : 0.78,
                   transition: "opacity 0.4s ease",
                 }}
               >
                 <video
                   ref={sessionVideoRef}
+                  aria-hidden={isRunning && !isDebugMode}
                   autoPlay
                   muted
                   playsInline
@@ -2245,9 +2303,9 @@ export default function SessionPage() {
                           fontSize: "clamp(24px, 2.6vw, 30px)",
                           fontFamily: '"Mukta", "DM Sans", sans-serif',
                           fontWeight: 400,
-                          letterSpacing: "0.2em",
-                          paddingLeft: "0.2em",
-                          textTransform: "uppercase",
+                          letterSpacing: "normal",
+                          paddingLeft: 0,
+                          textTransform: "none",
                           color: "rgba(245, 233, 218, 0.92)",
                           lineHeight: 1.3,
                           opacity: bodyCueOpacity,
@@ -2260,11 +2318,11 @@ export default function SessionPage() {
                         style={{
                           fontSize: "clamp(24px, 2.6vw, 30px)",
                           fontFamily: '"Mukta", "DM Sans", sans-serif',
-                          fontWeight: 200,
-                          letterSpacing: "0.2em",
-                          paddingLeft: "0.2em",
-                          textTransform: "lowercase",
-                          color: "rgba(203, 183, 158, 0.6)",
+                          fontWeight: 400,
+                          letterSpacing: "normal",
+                          paddingLeft: 0,
+                          textTransform: "none",
+                          color: "#d4c3ad",
                           lineHeight: 1.3,
                           opacity: bodyRegionLabelOpacity,
                           transition: "opacity 0.55s ease",
@@ -2282,12 +2340,12 @@ export default function SessionPage() {
                       style={{
                         fontSize: "clamp(24px, 2.6vw, 30px)",
                         fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: isSettlePhase ? 300 : 400,
+                        fontWeight: 400,
                         color: "rgba(245, 233, 218, 0.92)",
                         lineHeight: 1.45,
-                        letterSpacing: isSettlePhase ? "0.02em" : "0.2em",
-                        paddingLeft: isSettlePhase ? 0 : "0.2em",
-                        textTransform: isSettlePhase ? "none" : "uppercase",
+                        letterSpacing: "normal",
+                        paddingLeft: 0,
+                        textTransform: "none",
                         maxWidth: "30ch",
                         textAlign: "center",
                         opacity: primaryInstructionOpacity,
@@ -2314,7 +2372,7 @@ export default function SessionPage() {
                       the silence takes over. */}
                   <TransientCue
                     active={isRunning && isIntegratePhase}
-                    text="Close your eyes and feel the sensations in body and breath. The gong will wake you."
+                    text="Close your eyes. A gong will mark the end."
                     visibleMs={6000}
                   />
                 </div>
@@ -2359,6 +2417,7 @@ export default function SessionPage() {
                     style={{
                       ...ABSOLUTE_CENTER_LAYER,
                       pointerEvents: "none",
+                      ...(trial && showDiya ? { position: "fixed", inset: 0 } as const : {}),
                       opacity: showDiya ? 1 : 0,
                       transition: "opacity 2.4s ease-in-out",
                     }}
@@ -2453,7 +2512,7 @@ export default function SessionPage() {
                     />
                   </FadeWrapper>
 
-                  <FadeWrapper active={isSettlePhase || isIntegratePhase} style={ABSOLUTE_CENTER_LAYER}>
+                  <FadeWrapper active={!calibratingTrial && (isSettlePhase || isIntegratePhase)} style={ABSOLUTE_CENTER_LAYER}>
                     <SettleHalo />
                   </FadeWrapper>
 
@@ -2530,17 +2589,17 @@ export default function SessionPage() {
                 </CollapsibleCard>
               )}
 
-              {!isRunning && (
+              {!isRunning && !sessionComplete && (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "20px" }}>
                   {/* Quiet calibration status in the app's voice. */}
-                  {cameraStream && (
+                  {cameraStream && !trial && (
                     <div
                       style={{
                         fontSize: "12px",
                         fontFamily: '"Mukta", "DM Sans", sans-serif',
                         fontWeight: 300,
-                        letterSpacing: "0.18em",
-                        paddingLeft: "0.18em",
+                        letterSpacing: "normal",
+                        paddingLeft: 0,
                         textTransform: "lowercase",
                         color:
                           baselineStatus === "ready"
@@ -2550,16 +2609,16 @@ export default function SessionPage() {
                       }}
                     >
                       {baselineStatus === "ready"
-                        ? "ready when you are"
+                        ? "Ready"
                         : baselineStatus === "calibrating"
-                        ? "settling the lens"
-                        : "looking for you"}
+                        ? "Look at the flame."
+                        : "Face the camera."}
                     </div>
                   )}
 
                   {/* Camera framing before the browser permission prompt, and a
                       gentle note when permission was denied. */}
-                  {!cameraStream && (
+                  {!cameraStream && !trial && (
                     <div
                       style={{
                         display: "flex",
@@ -2582,8 +2641,8 @@ export default function SessionPage() {
                         }}
                       >
                         {cameraState === "denied"
-                          ? "Camera is off — tonight's practice won't be measured, but it still counts."
-                          : "Your camera measures gaze steadiness. Frames never leave this device."}
+                          ? "Camera is off. You can still begin."
+                          : "Camera optional. Video stays on this device."}
                       </div>
                       {cameraState === "denied" && (
                         <>
@@ -2619,14 +2678,31 @@ export default function SessionPage() {
                     </div>
                   )}
 
+                  <label className="session-trial-toggle">
+                    <input type="checkbox" checked={!!trial} disabled={cameraState === "requesting"}
+                      onChange={e => {
+                        setTrialReady(false);
+                        if (e.target.checked) {
+                          setTrial(new SessionGazeTrial());
+                          void enableCamera();
+                        } else {
+                          setTrial(null);
+                          disableCamera();
+                        }
+                      }} /> Gaze test
+                  </label>
+                  {trial && <small>{cameraError || (eyeStatus === "error" ? "Tracker could not load. Try again or turn off Gaze test."
+                    : !("requestVideoFrameCallback" in HTMLVideoElement.prototype) ? "Use a current desktop browser to test gaze."
+                    : "Test rounds stay in this tab. Turn off Gaze test to begin an ordinary sit.")}</small>}
                   <button
-                    className="cta-pill"
+                    className="button-outline"
+                    disabled={cameraState === "requesting" || (!!trial && !trialReady)}
                     onClick={handleStart}
                   >
                     Begin
                   </button>
 
-                  {cameraStream && (
+                  {cameraStream && !trial && (
                     <button
                       onClick={disableCamera}
                       style={{
@@ -2694,7 +2770,7 @@ export default function SessionPage() {
                 <div style={{ marginTop: "12px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "rgba(255,255,255,0.35)", marginBottom: "4px", fontFamily: "monospace" }}>
                     <span>{Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, "0")}</span>
-                    <span style={{ color: "rgba(255,179,71,0.6)" }}>{currentPhase?.visualMode ?? "—"}</span>
+
                     <span>{Math.floor(totalDuration / 60)}:{String(totalDuration % 60).padStart(2, "0")}</span>
                   </div>
                   <input
@@ -2702,6 +2778,7 @@ export default function SessionPage() {
                     min={0}
                     max={totalDuration}
                     value={elapsedSeconds}
+                aria-label="Session position"
                     onChange={(e) => scrubToElapsed(Number(e.target.value))}
                     style={{ width: "100%", accentColor: "#ffb347", cursor: "pointer" }}
                   />
