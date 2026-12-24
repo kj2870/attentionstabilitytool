@@ -1,60 +1,9 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef } from "react";
+import "./RecordPage.css";
 import { RESEARCH_MODE } from "../lib/presentationMode";
 import { getMandalaDay, loadHistory, type SessionRecord } from "../lib/storage";
 
 // ---------------------------------------------------------------------------
-// Small Flame — used in empty state
-// ---------------------------------------------------------------------------
-function SmallFlame({ size = 16, opacity = 1 }: { size?: number; opacity?: number }) {
-  return (
-    <svg
-      width={size * 0.8}
-      height={size}
-      viewBox="0 0 80 100"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ opacity, display: "block" }}
-    >
-      <path
-        d="M40 5 C52 25 60 42 50 65 C45 80 35 80 30 65 C20 42 28 25 40 5Z"
-        fill="url(#sf-grad)"
-      />
-      <path
-        d="M40 22 C47 38 48 52 43 62 C40 68 36 68 33 62 C28 52 33 38 40 22Z"
-        fill="url(#sf-inner)"
-      />
-      <ellipse cx="40" cy="60" rx="6" ry="9" fill="white" opacity="0.85" />
-      <defs>
-        <linearGradient id="sf-grad" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#ff7a30" />
-          <stop offset="60%" stopColor="#ffb347" />
-          <stop offset="100%" stopColor="#ffcf80" />
-        </linearGradient>
-        <linearGradient id="sf-inner" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="#ffd27d" />
-          <stop offset="100%" stopColor="#fff4c9" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
-// ---------------------------------------------------------------------------
-function buildDaySessions(history: SessionRecord[]): SessionRecord[] {
-  const byDay = new Map<string, SessionRecord>();
-  for (const record of history) {
-    const key = new Date(record.date).toISOString().slice(0, 10);
-    const existing = byDay.get(key);
-    const score = record.longestGazeSec ?? 0;
-    const existingScore = existing?.longestGazeSec ?? 0;
-    if (!existing || score > existingScore) {
-      byDay.set(key, record);
-    }
-  }
-  return Array.from(byDay.entries())
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([, record]) => record);
-}
-
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     weekday: "short",
@@ -78,7 +27,7 @@ const AXIS_LABEL: React.CSSProperties = {
   fontFamily: '"Mukta", "DM Sans", sans-serif',
   fontWeight: 300,
   letterSpacing: "0.04em",
-  color: "rgba(245, 233, 218, 0.38)",
+  color: "rgba(245, 233, 218, 0.7)",
 };
 
 function EmptyChartNote({ text }: { text: string }) {
@@ -88,7 +37,7 @@ function EmptyChartNote({ text }: { text: string }) {
         fontSize: "12px",
         fontFamily: '"Mukta", "DM Sans", sans-serif',
         fontWeight: 300,
-        color: "rgba(245, 233, 218, 0.35)",
+        color: "rgba(245, 233, 218, 0.7)",
         textAlign: "center",
         padding: "26px 0",
         border: "1px dashed rgba(245, 233, 218, 0.08)",
@@ -159,7 +108,7 @@ function GazeSteadinessArc({ samples }: { samples: number[] }) {
         <span
           style={{
             fontSize: "26px",
-            fontFamily: '"Playfair Display", Georgia, serif',
+            fontFamily: '"Crimson Text", Georgia, serif',
             color: "rgba(245, 233, 218, 0.92)",
             lineHeight: 1,
           }}
@@ -275,6 +224,7 @@ function TrendChart({
   hint?: string;
   emptyText: string;
 }) {
+  const fillId = useId();
   const width = 600;
   const height = 84;
   const padX = 10;
@@ -315,7 +265,7 @@ function TrendChart({
         <span
           style={{
             fontSize: "26px",
-            fontFamily: '"Playfair Display", Georgia, serif',
+            fontFamily: '"Crimson Text", Georgia, serif',
             color: "rgba(245, 233, 218, 0.92)",
             lineHeight: 1,
           }}
@@ -346,7 +296,7 @@ function TrendChart({
           style={{ width: "100%", height: "84px", display: "block" }}
         >
           <defs>
-            <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="rgba(255,179,71,0.22)" />
               <stop offset="100%" stopColor="rgba(255,179,71,0)" />
             </linearGradient>
@@ -384,7 +334,7 @@ function TrendChart({
                 points={`${xFor(0)},${height - padY} ${points} ${xFor(
                   values.length - 1
                 )},${height - padY}`}
-                fill="url(#trend-fill)"
+                fill={`url(#${fillId})`}
                 stroke="none"
               />
               <polyline
@@ -441,7 +391,7 @@ function TrendChart({
           {values.length === 1 ? "first sit" : `${values.length} sits`}
         </span>
         <span style={AXIS_LABEL}>
-          {values.length > 1 ? `best ${fmt(max)} ${unitLabel}` : "your trend starts here"}
+          {values.length > 1 ? `${fmt(min)}–${fmt(max)} ${unitLabel}` : "your trend starts here"}
         </span>
       </div>
     </div>
@@ -449,342 +399,86 @@ function TrendChart({
 }
 
 // ---------------------------------------------------------------------------
-// Compact stat tiles across the top of the data column.
-// ---------------------------------------------------------------------------
-function StatTiles({ history }: { history: SessionRecord[] }) {
-  const totalSits = history.length;
-  const bestGaze = Math.max(0, ...history.map((r) => r.longestGazeSec ?? 0));
-  const stillnessMin = Math.round(
-    history.reduce((s, r) => s + (r.totalStillnessSec ?? 0), 0) / 60
-  );
-
-  const tiles = [
-    { value: String(totalSits), label: totalSits === 1 ? "sit" : "sits" },
-    { value: `${bestGaze}s`, label: "best gaze" },
-    { value: `${stillnessMin}m`, label: "total stillness" },
-  ];
-
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(3, 1fr)",
-        gap: "10px",
-      }}
-    >
-      {tiles.map((t) => (
-        <div
-          key={t.label}
-          style={{
-            border: "1px solid rgba(255, 179, 71, 0.10)",
-            borderRadius: "14px",
-            background: "rgba(255, 255, 255, 0.02)",
-            padding: "14px 8px 12px",
-            textAlign: "center",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "24px",
-              fontFamily: '"Playfair Display", Georgia, serif',
-              color: "rgba(245, 233, 218, 0.92)",
-              lineHeight: 1.1,
-            }}
-          >
-            {t.value}
-          </div>
-          <div style={{ ...AXIS_LABEL, marginTop: "4px" }}>{t.label}</div>
-        </div>
-      ))}
-    </div>
-  );
+function hasCameraReading(session: SessionRecord) {
+  return (session.longestGazeSec ?? 0) > 0 || (session.blinkRateDuringGaze ?? 0) > 0 ||
+    session.gazeStabilitySamples?.includes(1) === true;
 }
 
-// ---------------------------------------------------------------------------
-// Section heading — quiet, tracked, lowercase.
-// ---------------------------------------------------------------------------
-function SectionHeading({ label }: { label: string }) {
-  return (
-    <div
-      style={{
-        fontSize: "11px",
-        fontFamily: '"Mukta", "DM Sans", sans-serif',
-        fontWeight: 300,
-        letterSpacing: "0.22em",
-        textTransform: "uppercase",
-        color: "rgba(245, 233, 218, 0.4)",
-        marginBottom: "12px",
-      }}
-    >
-      {label}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Detail panel — appears when a mandala segment is clicked
-// ---------------------------------------------------------------------------
-function SessionDetail({ session, dayNumber }: { session: SessionRecord; dayNumber: number }) {
-  return (
-    <div
-      style={{
-        marginTop: "16px",
-        textAlign: "center",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: "8px",
-        animation: "fadeIn 0.35s ease",
-      }}
-    >
-      <div
-        style={{
-          fontSize: "11px",
-          letterSpacing: "0.22em",
-          textTransform: "uppercase",
-          color: "rgba(245, 233, 218, 0.4)",
-        }}
-      >
-        Day {dayNumber}  ·  {formatDate(session.date)}  ·  {formatTime(session.date)}
-      </div>
-
-      <div style={{ fontSize: "13px", color: "rgba(245, 233, 218, 0.75)", lineHeight: 1.7 }}>
-        Longest gaze: {session.longestGazeSec ?? 0}s
-        {session.blinkRateDuringGaze !== undefined && (
-          <>
-            <span style={{ color: "rgba(245, 233, 218, 0.25)", margin: "0 10px" }}>·</span>
-            Blink rate during gaze: {session.blinkRateDuringGaze.toFixed(1)}/min
-          </>
-        )}
-      </div>
-
-      {session.note && (
-        <div
-          style={{
-            marginTop: "2px",
-            maxWidth: "360px",
-            fontSize: "13px",
-            lineHeight: 1.6,
-            color: "rgba(245, 233, 218, 0.55)",
-            padding: "0 16px",
-          }}
-        >
-          "{session.note}"
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Main Page — two columns: data (left) · mandala (right).
-// ---------------------------------------------------------------------------
 export default function HistoryPage() {
-  const history = loadHistory();
-  const daySessions = useMemo(() => buildDaySessions(history), [history]);
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
-
-  // Oldest-first ordered history, used for trend lines.
-  const ordered = useMemo(
-    () =>
-      [...history].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
-      ),
-    [history]
-  );
-
-  // Last session with stability samples (may not be the most recent if older
-  // sessions are pre-schema).
-  const lastWithArc = useMemo(
-    () =>
-      [...ordered]
-        .reverse()
-        .find((r) => r.gazeStabilitySamples && r.gazeStabilitySamples.length > 0) ?? null,
-    [ordered]
-  );
-
-  const longestGazeTrend = useMemo(
-    () =>
-      ordered
-        .map((r) => r.longestGazeSec ?? 0)
-        .filter((v) => v >= 0)
-        .slice(-30),
-    [ordered]
-  );
-
-  const blinkRateTrend = useMemo(
-    () =>
-      ordered
-        .map((r) => r.blinkRateDuringGaze)
-        .filter((v): v is number => typeof v === "number")
-        .slice(-30),
-    [ordered]
-  );
-
-  if (RESEARCH_MODE) {
-    return (
-      <div style={{ padding: "80px 24px 100px", maxWidth: "900px", margin: "0 auto", textAlign: "center" }}>
-        <h1 style={{ fontSize: "48px", fontWeight: 400, marginBottom: "12px" }}>Session Records</h1>
-        <p style={{ color: "#d9cbb8", fontSize: "20px", lineHeight: 1.5 }}>Hidden in research mode.</p>
-      </div>
-    );
+  const dialog = useRef<HTMLDialogElement>(null);
+  const history = loadHistory().filter(s => Number.isFinite(Date.parse(s.date)))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  const day = getMandalaDay(history);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const date = new Date();
+    date.setHours(12, 0, 0, 0);
+    date.setDate(date.getDate() - 13 + i);
+    return { date, minutes: 0, sits: 0 };
+  });
+  const byDate = new Map(days.map(d => [d.date.toDateString(), d]));
+  for (const session of history) {
+    const d = byDate.get(new Date(session.date).toDateString());
+    if (d) {
+      d.sits++;
+      if (Number.isFinite(session.durationMin)) d.minutes += session.durationMin;
+    }
   }
+  const daysPracticed = days.filter(d => d.sits > 0).length;
+  const minutes = Math.round(days.reduce((sum, d) => sum + d.minutes, 0));
+  const tallest = Math.max(1, ...days.map(d => d.minutes));
+  // Older records can contain zero-filled camera fields even with the camera
+  // off. Include them in practice totals; only plot confirmed camera activity.
+  const measured = history.filter(hasCameraReading);
+  const latestArc = measured.find(s => s.gazeStabilitySamples?.length);
+  const recent = measured.slice(0, 30).reverse();
+  const numeric = (v: number | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+  if (RESEARCH_MODE) return <section className="record-unavailable"><h1>Record</h1><p>Hidden in research mode.</p></section>;
 
-  const selectedSession = selectedDay !== null ? daySessions[selectedDay] : null;
-
-  return (
-    <div
-      style={{
-        padding: "40px 32px 80px",
-        maxWidth: "1080px",
-        margin: "0 auto",
-        fontFamily: '"DM Sans", system-ui, sans-serif',
-      }}
-    >
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(8px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .record-grid {
-          display: flex;
-          gap: 48px;
-          align-items: flex-start;
-        }
-        .record-grid__data {
-          flex: 1.15 1 420px;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 36px;
-        }
-        .record-grid__divider {
-          width: 1px;
-          align-self: stretch;
-          background: linear-gradient(
-            180deg,
-            transparent 0%,
-            rgba(245, 233, 218, 0.14) 18%,
-            rgba(245, 233, 218, 0.14) 82%,
-            transparent 100%
-          );
-        }
-        .record-growth-label {
-          margin-bottom: 12px;
-          text-align: center;
-          color: #e8d7bd;
-          font-size: 16px;
-          font-variant-numeric: tabular-nums;
-        }
-        .record-growth-art {
-          display: block;
-          width: 100%;
-          height: auto;
-          border-radius: 8px;
-        }
-        .record-previous-days { margin-top: 20px; color: #e8d7bd; }
-        .record-previous-days summary { cursor: pointer; padding: 8px 0; }
-        .record-previous-days summary:focus-visible { outline: 2px solid #edc386; }
-        .record-day-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .record-day-list button { border: 1px solid #70604a; border-radius: 5px; padding: 8px; background: transparent; color: #e8d7bd; }
-        .record-day-list button[aria-pressed="true"] { border-color: #edc386; background: #352b1d; }
-        .record-day-list button:focus-visible { outline: 2px solid #edc386; outline-offset: 2px; }
-        .record-grid__mandala {
-          flex: 1 1 340px;
-          min-width: 0;
-          position: sticky;
-          top: 84px;
-        }
-        @media (max-width: 860px) {
-          .record-grid { flex-direction: column; gap: 44px; }
-          .record-grid__divider { display: none; }
-          .record-grid__mandala { position: static; width: 100%; }
-        }
-      `}</style>
-
-      {history.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "120px 32px" }}>
-          <div style={{ marginBottom: "20px", opacity: 0.4, display: "flex", justifyContent: "center" }}>
-            <SmallFlame size={36} />
-          </div>
-          <p
-            style={{
-              color: "rgba(245, 233, 218, 0.5)",
-              fontSize: "14px",
-              letterSpacing: "0.04em",
-              margin: 0,
-            }}
-          >
-            Complete your first sit to begin the artwork.
-          </p>
-        </div>
-      ) : (
-        <div className="record-grid">
-          {/* ------------- Left column: the data ------------- */}
-          <div className="record-grid__data">
-            <StatTiles history={history} />
-
-            <section>
-              <SectionHeading label="gaze steadiness — last sit" />
-              {lastWithArc ? (
-                <GazeSteadinessArc samples={lastWithArc.gazeStabilitySamples ?? []} />
-              ) : (
-                <EmptyChartNote text="appears after your next sit with the camera on" />
-              )}
-            </section>
-
-            <section>
-              <SectionHeading label="longest gaze — across sits" />
-              <TrendChart
-                values={longestGazeTrend}
-                unitLabel="s"
-                hint="higher is steadier"
-                emptyText="your trend will appear as you practice"
-              />
-            </section>
-
-            <section>
-              <SectionHeading label="blink rate during gaze — across sits" />
-              <TrendChart
-                values={blinkRateTrend}
-                unitLabel="/min"
-                hint="blinks per minute"
-                emptyText="appears after your next sit with the camera on"
-              />
-            </section>
-          </div>
-
-          {/* ------------- Divider ------------- */}
-          <div className="record-grid__divider" aria-hidden />
-
-          <section className="record-grid__mandala" aria-label="Your 48 days of growth">
-            <div className="record-growth-label">Day {getMandalaDay(history)} of 48</div>
-            <img
-              className="record-growth-art"
-              src={`/record/day-${String(Math.max(1, getMandalaDay(history))).padStart(2, "0")}.svg`}
-              width={1440}
-              height={900}
-              alt={`Your practice growing, day ${getMandalaDay(history)} of 48`}
-            />
-            <details className="record-previous-days">
-              <summary>Earlier sessions</summary>
-              <div className="record-day-list">
-                {daySessions.map((session, index) => (
-                  <button
-                    key={session.id}
-                    type="button"
-                    aria-pressed={selectedDay === index}
-                    onClick={() => setSelectedDay(index)}
-                  >
-                    {formatDate(session.date)}
-                  </button>
-                ))}
-              </div>
-              {selectedSession && <SessionDetail session={selectedSession} dayNumber={selectedDay! + 1} />}
-            </details>
-          </section>
-        </div>
-      )}
+  return <section className="record-landscape" aria-label="Practice record">
+    <img className="record-landscape__art" src={`/record/day-${String(Math.max(1, day)).padStart(2, "0")}.svg`}
+      alt={day ? `Growth artwork for day ${day}` : "A seed resting in a clay lamp"} />
+    <div className="record-landscape__footer">
+      <h1>{day ? `Day ${day} of 48` : "Your first sit"}</h1>
+      <button className="record-action" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>View progress</button>
     </div>
-  );
+
+    <dialog ref={dialog} className="record-drawer" aria-labelledby="record-progress-title"
+      onClick={e => {
+        if (e.target !== e.currentTarget) return;
+        const bounds = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < bounds.left || e.clientX > bounds.right) dialog.current?.close();
+      }}>
+      <header><h2 id="record-progress-title">Your practice</h2>
+        <button className="record-action" onClick={() => dialog.current?.close()}>Close</button></header>
+      <section aria-labelledby="record-fortnight">
+        <h3 id="record-fortnight">Last 14 days</h3>
+        <div className="record-totals"><div><strong>{daysPracticed}</strong> days practiced</div><div><strong>{minutes}</strong> minutes</div></div>
+        <ol className="record-days" aria-label="Daily practice time">{days.map(d => {
+          const description = `${formatDate(d.date.toISOString())} · ${d.sits} sits · ${Number(d.minutes.toFixed(1))} min`;
+          return <li key={d.date.toDateString()} title={description} aria-label={description}>
+            <span className={d.sits ? "record-day-bar practiced" : "record-day-bar"}
+              style={{ height: d.sits ? `max(4px, ${100 * d.minutes / tallest}%)` : "2px" }} /></li>;
+        })}</ol>
+        <div className="record-axis"><span>{formatDate(days[0].date.toISOString())}</span><span>Today</span></div>
+      </section>
+      {latestArc?.gazeStabilitySamples && <section>
+        <h3>Last measured gaze</h3><p className="record-date">{formatDate(latestArc.date)}</p>
+        <GazeSteadinessArc samples={latestArc.gazeStabilitySamples} />
+      </section>}
+      {measured.length > 0 && <details className="record-more"><summary>Camera trends</summary>
+        <h4>Longest gaze</h4><TrendChart values={recent.map(s => s.longestGazeSec).filter(numeric)} unitLabel="s" emptyText="No gaze measurements yet." />
+        <h4>Blink rate</h4><TrendChart values={recent.map(s => s.blinkRateDuringGaze).filter(numeric)} unitLabel="/min" emptyText="No blink measurements yet." />
+      </details>}
+      {history.length ? <details className="record-more"><summary>Earlier sessions · {history.length}</summary>
+        <ul className="record-history">{history.map(s => <li key={s.id}>
+          <div><time dateTime={s.date}>{formatDate(s.date)} · {formatTime(s.date)}</time><span>{s.durationMin} min</span></div>
+          {hasCameraReading(s) && <p>
+            {numeric(s.longestGazeSec) && <span>Longest gaze {s.longestGazeSec} s</span>}
+            {numeric(s.blinkRateDuringGaze) && <span className="record-blinks">Blinks {s.blinkRateDuringGaze.toFixed(1)}/min</span>}
+          </p>}
+          {s.feeling && <p>{s.feeling}</p>}{s.note && <p>{s.note}</p>}
+        </li>)}</ul>
+      </details> : <p>Complete a sit to start your record.</p>}
+    </dialog>
+  </section>;
 }
