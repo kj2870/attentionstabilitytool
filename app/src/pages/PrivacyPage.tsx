@@ -29,9 +29,10 @@ export default function PrivacyPage() {
         your browser. Video stays on your device.
       </p>
       <p>
-        Google provides sign-in. Drishti uses your account ID to keep your
-        practice separate from other accounts. Supabase stores
-        your account and practice history so it can sync across devices.
+        Google provides sign-in. Supabase stores the account information
+        Google shares at sign-in, including your email and basic profile.
+        Drishti uses your account ID to keep your practice separate from other
+        accounts and sync your history across devices.
       </p>
       <p>
         Your history includes session duration, any gaze and blink measurements,
