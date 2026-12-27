@@ -7,7 +7,6 @@ import UpdateBanner from "./components/UpdateBanner";
 import HomePage from "./pages/HomePage";
 import HistoryPage from "./pages/HistoryPage";
 import PrivacyPage from "./pages/PrivacyPage";
-import TermsPage from "./pages/TermsPage";
 import AboutPage from "./pages/AboutPage";
 import SessionPage from "./pages/SessionPage";
 import OnboardingPage from "./pages/OnboardingPage";
@@ -43,7 +42,7 @@ function UnauthRoutes() {
 
   // Show a minimal back-to-landing link on the long-form content pages, so
   // a curious pre-auth visitor isn't trapped without a way back.
-  const showBack = ["/instructions", "/about", "/privacy", "/terms"].includes(
+  const showBack = ["/instructions", "/about", "/privacy"].includes(
     location.pathname
   );
 
@@ -60,7 +59,7 @@ function UnauthRoutes() {
           <Route path="/philosophy" element={<Navigate to="/about" replace />} />
           <Route path="/science" element={<Navigate to="/about" replace />} />
           <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/terms" element={<Navigate to="/privacy" replace />} />
           <Route path="*" element={<Navigate to="/onboarding" replace />} />
         </Routes>
       </div>
@@ -84,7 +83,7 @@ function AuthedRoutes({ accountId }: { accountId: string }) {
         <Route path="/science" element={<Navigate to="/about" replace />} />
         <Route path="/philosophy" element={<Navigate to="/about" replace />} />
         <Route path="/privacy" element={<PrivacyPage />} />
-        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/terms" element={<Navigate to="/privacy" replace />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/onboarding" element={<Navigate to="/" replace />} />
         <Route path="/login" element={<Navigate to="/" replace />} />

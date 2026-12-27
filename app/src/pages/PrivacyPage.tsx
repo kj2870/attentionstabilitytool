@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
 import { getActiveProfile } from "../lib/storage";
 
@@ -23,66 +23,55 @@ export default function PrivacyPage() {
 
   return (
     <article className="reading-page" aria-labelledby="privacy-title">
-      <h1 id="privacy-title">Privacy</h1>
-      <p>Drishti is operated by Kshitij Jain. See also the <Link to="/terms">Terms</Link>.</p>
+      <h1 id="privacy-title">Privacy and terms</h1>
 
       <section className="privacy-section">
-        <h2>Account and practice history</h2>
+        <h2>Privacy</h2>
         <p>
-          Google provides sign-in. Supabase stores the account information Google
-          shares at sign-in, including your email and basic profile. Drishti uses
-          your account ID to keep your practice separate from other accounts and
-          sync your history across devices.
+          Drishti saves your Google name, email and photo, when you sat and for
+          how long, and any notes you write. The developer can read these.
+          Your data is never sold.
         </p>
         <p>
-          Your history includes when you sat, for how long, any gaze and blink
-          measurements, and any notes you save. The operator can access saved
-          records to maintain the app and respond to requests.
+          The camera is optional. Video never leaves your device. Only your gaze
+          and blink numbers are saved.
+        </p>
+        <p>
+          Your data is stored with Supabase, and a copy stays in your browser.
+          Vercel, Google and jsDelivr deliver parts of the app.
+        </p>
+        <p>
+          To get, correct or delete your data, email{" "}
+          <a href="mailto:drishti.email.support@gmail.com">drishti.email.support@gmail.com</a>{" "}
+          from the address you sign in with.
         </p>
       </section>
 
       <section className="privacy-section">
-        <h2>Camera</h2>
+        <h2>Terms</h2>
         <p>
-          The camera is optional. If you turn it on, Drishti checks that you are
-          in view before the sit and measures your gaze during it. Both happen
-          in the browser, and video stays on your device. Measurements from a regular sit can be
-          saved to your account.
-        </p>
-      </section>
-
-      <section className="privacy-section">
-        <h2>Where your data is stored</h2>
-        <p>
-          Vercel hosts the site, and Supabase stores your account and synced
-          history. Google serves the site’s fonts. If you enable the camera,
-          Google and jsDelivr serve the tracking files. Drishti does not sell
-          your data or send usage analytics or crash reports.
+          Drishti is a meditation practice, not medical care. The gaze and blink
+          numbers are estimates, not health measurements.
         </p>
         <p>
-          Your browser keeps a copy of your history and retries pending uploads
-          when you reconnect. Clearing Drishti’s site data may erase unsynced
-          sessions. Synced records stay in your account until they are deleted.
-        </p>
-      </section>
-
-      <section className="privacy-section">
-        <h2>Request a copy, correction, or deletion</h2>
-        <p>
-          Email <a href="mailto:drishti.email.support@gmail.com">drishti.email.support@gmail.com</a>
-          {" "}from the address you use to sign in. Say whether you want a copy
-          of your data, a correction, or deletion of your account and practice
-          history. We may ask you to confirm your identity before acting.
+          Stop if your eyes hurt or you feel unwell. Check with a doctor first
+          if you have an eye condition, epilepsy, recent eye surgery or a
+          serious mental health condition.
         </p>
         <p>
-          If you delete your account, clear Drishti’s site data on any devices
-          you used to remove the copies stored in those browsers.
+          Don’t use it while driving. Never leave a real flame unattended.
         </p>
+        <p>You must be 18 or older, or have a parent’s permission.</p>
+        <p>
+          Drishti is free and comes with no guarantees. You use it at your own
+          risk. As far as the law allows, its operator, Kshitij Jain, is not
+          liable for any injury or loss from using it.
+        </p>
+        <p>By using Drishti, you agree to these terms. Updated December 27, 2026.</p>
       </section>
 
       {signedIn && (
         <div className="privacy-account">
-          <p>Signing out keeps your saved history. A copy stays in this browser.</p>
           <button type="button" onClick={() => void handleSignOut()} disabled={isSigningOut} className="button-outline">
             {isSigningOut ? "Signing out…" : "Sign out"}
           </button>
