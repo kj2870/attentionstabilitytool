@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { signOut } from "../lib/auth";
 import { getActiveProfile } from "../lib/storage";
 
@@ -24,7 +24,7 @@ export default function PrivacyPage() {
   return (
     <article className="reading-page" aria-labelledby="privacy-title">
       <h1 id="privacy-title">Privacy</h1>
-      <p>Drishti is operated by Kshitij Jain.</p>
+      <p>Drishti is operated by Kshitij Jain. See also the <Link to="/terms">Terms</Link>.</p>
 
       <section className="privacy-section">
         <h2>Account and practice history</h2>
@@ -44,8 +44,9 @@ export default function PrivacyPage() {
       <section className="privacy-section">
         <h2>Camera</h2>
         <p>
-          The camera is optional. Drishti measures your gaze in the browser.
-          Video stays on your device. Measurements from a regular sit can be
+          Before each sit, Drishti uses your camera to check that you are in
+          view. During the sit it measures your gaze. Both happen in the
+          browser, and video stays on your device. Measurements from a regular sit can be
           saved to your account.
         </p>
       </section>
@@ -54,7 +55,7 @@ export default function PrivacyPage() {
         <h2>Where your data is stored</h2>
         <p>
           Vercel hosts the site, and Supabase stores your account and synced
-          history. Google serves the site’s fonts. If you enable the camera,
+          history. Google serves the site’s fonts. When the camera is on,
           Google and jsDelivr serve the tracking files. Drishti does not sell
           your data or send usage analytics or crash reports.
         </p>

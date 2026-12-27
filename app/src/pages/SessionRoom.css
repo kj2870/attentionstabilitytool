@@ -25,6 +25,8 @@
 
 .session-camera-choice { display: grid; justify-items: center; gap: 8px; color: #c9bba7; }
 .session-start { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.session-start button:disabled { opacity: .4; cursor: default; text-decoration: none; }
+.session-camera-choice small { max-width: 36ch; text-align: center; text-wrap: balance; }
 .session-start--flame { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); gap: 8px; }
 .session-start--flame .button-outline { order: -1; }
 .session-start--flame small { order: -2; color: #c9bba7; }

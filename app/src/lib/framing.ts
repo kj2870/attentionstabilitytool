@@ -18,6 +18,16 @@ export function framingHint(face: Pose | null, light: number | null): string | n
   return null;
 }
 
+/** The whole face is in the picture. Looser than the hints, which also ask for
+ *  a good spot: this one decides whether a sit may begin. */
+export function faceInFrame(face: Pose | null): boolean {
+  if (!face?.facePresent) return false;
+  const top = face.faceCenterY - face.faceHeight / 2;
+  const bottom = face.faceCenterY + face.faceHeight / 2;
+  return face.faceHeight >= 0.12 && top > -0.05 && bottom < 1.05
+    && Math.abs(face.faceCenterX - 0.5) < 0.35;
+}
+
 /** Holds a hint steady until a new one has lasted long enough to be real. */
 export class SteadyHint {
   private shown: string | null | undefined;
