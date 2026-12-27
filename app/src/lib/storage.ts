@@ -50,12 +50,26 @@ function safeParse<T>(raw: string | null, fallback: T): T {
   }
 }
 
+// Used only when the browser refuses storage (full, or blocked by settings), so
+// a finished sit can still sync instead of crashing the page.
+let unsaved: LocalProfile[] | null = null;
+
 export function loadProfiles(): LocalProfile[] {
-  return safeParse<LocalProfile[]>(localStorage.getItem(PROFILES_KEY), []);
+  if (unsaved) return unsaved;
+  try {
+    return safeParse<LocalProfile[]>(localStorage.getItem(PROFILES_KEY), []);
+  } catch {
+    return [];
+  }
 }
 
 export function saveProfiles(profiles: LocalProfile[]) {
-  localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    unsaved = null;
+  } catch {
+    unsaved = profiles;
+  }
 }
 
 export function activateProfile(accountId: string) {
@@ -118,7 +132,7 @@ export function saveSessionNote(accountId: string, id: string, note: string) {
   });
 }
 
-function toLocalDateKey(dateString: string) {
+export function toLocalDateKey(dateString: string) {
   const date = new Date(dateString);
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
@@ -156,7 +170,7 @@ export function getCurrentStreak(records: SessionRecord[] = loadHistory()) {
   if (!anchor) return 0;
 
   let streak = 0;
-  const cursor = new Date(anchor);
+  const cursor = new Date(`${anchor}T12:00`); // noon, local: a bare date means UTC midnight
 
   while (true) {
     const year = cursor.getFullYear();
@@ -200,7 +214,7 @@ export function getFlexibleStreak(records: SessionRecord[] = loadHistory()) {
 
   let streak = 0;
   let missesUsed = 0;
-  const cursor = new Date(anchor);
+  const cursor = new Date(`${anchor}T12:00`); // noon, local: a bare date means UTC midnight
 
   while (true) {
     const key = shiftDateKey(cursor, 0);
@@ -337,9 +351,16 @@ async function syncAccount(accountId: string) {
   if (error) throw error;
   if (user?.id !== accountId || activeAccountId !== accountId) return;
 
+  let failure: unknown;
   for (const record of Object.values(getProfile(accountId)?.pendingSessions ?? {})) {
     if (activeAccountId !== accountId) return;
-    await uploadSession(accountId, record);
+    try {
+      await uploadSession(accountId, record);
+    } catch (error) {
+      // Keep it queued, but don't let one bad row block every later sit.
+      failure = error;
+      continue;
+    }
     updateProfile(accountId, profile => {
       const pendingSessions = { ...profile.pendingSessions };
       // A note may have been added while the original record was uploading.
@@ -366,6 +387,7 @@ async function syncAccount(accountId: string) {
         .slice(0, HISTORY_CAP),
     };
   });
+  if (failure) throw failure;
 }
 
 export function getMandalaDay(records: SessionRecord[] = loadHistory()) {

@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
 
 // Surfaces a quiet banner when a new build is ready. Without this, a tab
@@ -12,7 +13,9 @@ export default function UpdateBanner() {
       onRegisterError() {},
     });
 
-  if (!needRefresh) return null;
+  // Never interrupt a sit; the notice is waiting when it ends.
+  const { pathname } = useLocation();
+  if (!needRefresh || pathname === "/session") return null;
 
   return (
     <div

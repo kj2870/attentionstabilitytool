@@ -13,6 +13,11 @@ const FIRE_VOLUME = 0.2; // fire crackle during the diya gaze through the end
 //   - a soft music bed from the start until the diya gaze phase
 //   - a fire-crackle bed from the diya gaze phase through the end
 //   - a transition tone each time the eyes close / open
+//
+// Phones, iPhones above all, add two rules: a page can't set an audio element's
+// volume, and sound may only be started by a tap. So levels go through Web Audio
+// gain, and unlock() readies every sound inside the tap on Begin. Without it the
+// tone that ends an eyes-closed rest would never be heard.
 export class SessionAudioController {
   private bellAudio: HTMLAudioElement | null = null;
   private introBed: HTMLAudioElement | null = null;
@@ -21,39 +26,90 @@ export class SessionAudioController {
   private activeBellFade: number | null = null;
   private activeBed: "intro" | "fire" | null = null;
   private fadeIntervals = new Map<HTMLAudioElement, number>();
+  private gains = new Map<HTMLAudioElement, GainNode>();
+  private levels = new Map<HTMLAudioElement, number>();
 
   async preload() {
     this.bellAudio = new Audio(bell);
     this.bellAudio.preload = "auto";
-    this.bellAudio.volume = 0.5;
+    this.setLevel(this.bellAudio, 0.5);
 
     this.introBed = new Audio(introAmbient);
     this.introBed.loop = true;
     this.introBed.preload = "auto";
-    this.introBed.volume = 0;
+    this.setLevel(this.introBed, 0);
 
     this.fireBed = new Audio(fireAmbience);
     this.fireBed.loop = true;
     this.fireBed.preload = "auto";
-    this.fireBed.volume = 0;
+    this.setLevel(this.fireBed, 0);
   }
 
-  private async getAudioContext() {
-    if (typeof window === "undefined") return null;
-    if (!this.audioContext) {
-      const Ctx =
-        window.AudioContext ||
-        (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!Ctx) return null;
-      this.audioContext = new Ctx();
-    }
-
-    if (this.audioContext.state === "suspended") {
-      await this.audioContext.resume();
-    }
-
+  private ensureContext() {
+    if (this.audioContext) return this.audioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as typeof window & { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Ctx) return null;
+    this.audioContext = new Ctx();
     return this.audioContext;
+  }
+
+  private resumeContext = () => {
+    // A phone call or a trip to another app can suspend sound.
+    if (document.hidden || !this.audioContext || this.audioContext.state === "running") return;
+    void this.audioContext.resume().catch(() => {});
+  };
+
+  private level(audio: HTMLAudioElement) {
+    return this.levels.get(audio) ?? 0;
+  }
+
+  private setLevel(audio: HTMLAudioElement, value: number) {
+    const v = Math.min(1, Math.max(0, value));
+    this.levels.set(audio, v);
+    const gain = this.gains.get(audio);
+    if (gain) gain.gain.value = v;
+    else audio.volume = v;
+  }
+
+  /** Must be called directly from a tap or click, before anything is awaited. */
+  unlock() {
+    const elements = [this.bellAudio, this.introBed, this.fireBed].filter((a) => a !== null);
+    try {
+      // Play through the ringer switch, as a music app would (iOS 17+).
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "playback";
+
+      const context = this.ensureContext();
+      if (context) {
+        this.resumeContext();
+        for (const audio of elements) {
+          if (this.gains.has(audio)) continue;
+          const gain = context.createGain();
+          gain.gain.value = this.level(audio);
+          context.createMediaElementSource(audio).connect(gain).connect(context.destination);
+          this.gains.set(audio, gain);
+          audio.volume = 1;
+        }
+      }
+    } catch (error) {
+      console.error("Web Audio unavailable; using plain playback:", error);
+    }
+    // Starting each element once within the tap allows it to be started again
+    // later. Beds are at zero here, so nothing is heard.
+    for (const audio of [this.introBed, this.fireBed]) {
+      if (!audio || !audio.paused) continue;
+      audio.play().then(() => {
+        if (this.level(audio) === 0 && !this.fadeIntervals.has(audio) && this.bedFor(audio) !== this.activeBed) audio.pause();
+      }).catch(() => {});
+    }
+    document.addEventListener("visibilitychange", this.resumeContext);
+  }
+
+  private bedFor(audio: HTMLAudioElement) {
+    return audio === this.introBed ? "intro" : "fire";
   }
 
   // Smoothly ramps an element's volume; optionally pauses when it reaches zero.
@@ -70,18 +126,17 @@ export class SessionAudioController {
     }
 
     const steps = Math.max(1, Math.round(ms / 50));
-    const start = audio.volume;
+    const start = this.level(audio);
     let i = 0;
 
     const id = window.setInterval(() => {
       i += 1;
-      const v = start + (target - start) * (i / steps);
-      audio.volume = Math.min(1, Math.max(0, v));
+      this.setLevel(audio, start + (target - start) * (i / steps));
 
       if (i >= steps) {
         window.clearInterval(id);
         this.fadeIntervals.delete(audio);
-        audio.volume = Math.min(1, Math.max(0, target));
+        this.setLevel(audio, target);
         if (pauseAtZero && target <= 0) audio.pause();
       }
     }, 50);
@@ -100,7 +155,7 @@ export class SessionAudioController {
 
     this.bellAudio.pause();
     this.bellAudio.currentTime = 0;
-    this.bellAudio.volume = 0.5;
+    this.setLevel(this.bellAudio, 0.5);
 
     try {
       await this.bellAudio.play();
@@ -118,7 +173,7 @@ export class SessionAudioController {
 
       step += 1;
       const nextVolume = Math.max(0, 0.5 * (1 - step / totalSteps));
-      this.bellAudio.volume = nextVolume;
+      this.setLevel(this.bellAudio, nextVolume);
 
       if (step >= totalSteps) {
         if (this.activeBellFade) {
@@ -128,7 +183,7 @@ export class SessionAudioController {
 
         this.bellAudio.pause();
         this.bellAudio.currentTime = 0;
-        this.bellAudio.volume = 0.5;
+        this.setLevel(this.bellAudio, 0.5);
       }
     }, tickMs);
   }
@@ -147,8 +202,9 @@ export class SessionAudioController {
   ) {
     if (!settings.soundEnabled) return;
 
-    const context = await this.getAudioContext();
+    const context = this.ensureContext();
     if (!context) return;
+    this.resumeContext();
 
     const now = context.currentTime;
     const master = context.createGain();
@@ -291,6 +347,8 @@ export class SessionAudioController {
       return;
     }
 
+    this.resumeContext();
+
     // Not running: either pre-session or ended. Ending fades out via
     // fadeOutAmbient(); pre-session has nothing playing.
     if (!isRunning) return;
@@ -343,24 +401,26 @@ export class SessionAudioController {
     if (this.bellAudio) {
       this.bellAudio.pause();
       this.bellAudio.currentTime = 0;
-      this.bellAudio.volume = 0.5;
+      this.setLevel(this.bellAudio, 0.5);
     }
 
     [this.introBed, this.fireBed].forEach((audio) => {
       if (!audio) return;
       audio.pause();
       audio.currentTime = 0;
-      audio.volume = 0;
+      this.setLevel(audio, 0);
     });
     this.activeBed = null;
   }
 
   async cleanup() {
-    await this.reset();
+    void this.reset();
 
-    if (this.audioContext && this.audioContext.state !== "closed") {
-      await this.audioContext.close();
-      this.audioContext = null;
-    }
+    document.removeEventListener("visibilitychange", this.resumeContext);
+    const context = this.audioContext;
+    this.audioContext = null;
+    this.gains.clear();
+    this.levels.clear();
+    if (context && context.state !== "closed") await context.close();
   }
 }

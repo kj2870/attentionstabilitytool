@@ -1,12 +1,6 @@
 import { useEffect, useRef } from "react";
-
-// Each gaze round has its own footage so the flame never moves the same way
-// twice in a row. Five rounds play as 1, 2, 3, 1, 2.
-const ROUND_VIDEOS = [
-  "/diya-round-1.mp4",
-  "/diya-round-2.mp4",
-  "/diya-round-3.mp4",
-];
+import { ROUND_VIDEOS } from "../lib/flameVideos";
+import still from "../assets/flame/still.webp";
 
 type GazeFlameProps = {
   round: number; // 1-based gaze round
@@ -32,6 +26,22 @@ export default function GazeFlame({
   loop = false,
 }: GazeFlameProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const playingRef = useRef(false);
+  useEffect(() => { playingRef.current = active && !paused; }, [active, paused]);
+
+  // Phones in Low Power Mode won't start a video without a tap. Begin is a tap,
+  // and starting it once there is enough for the rest of the sit.
+  useEffect(() => {
+    const allow = () => {
+      const video = videoRef.current;
+      if (!video?.paused) return;
+      video.play().then(() => { if (!playingRef.current) video.pause(); }).catch(() => {});
+    };
+    window.addEventListener("click", allow, true);
+    return () => window.removeEventListener("click", allow, true);
+  }, []);
+
   const src = ROUND_VIDEOS[(round - 1) % ROUND_VIDEOS.length];
 
   // Rewind when a round begins, but not on resume from pause.
@@ -69,11 +79,13 @@ export default function GazeFlame({
       ref={videoRef}
       src={src}
       preload="auto"
+      // Shown if the video can't load or play, so there is always a flame.
+      poster={still}
       loop={loop}
       muted
       playsInline
       style={{
-        width: "clamp(240px, 38vw, 360px)",
+        width: "min(clamp(240px, 38vw, 360px), 54dvh)",
         filter: "brightness(0.88) contrast(1.6)",
         pointerEvents: "none",
         display: "block",

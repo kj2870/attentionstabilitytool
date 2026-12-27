@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 // BeforeInstallPromptEvent isn't in the standard DOM lib types.
 type BeforeInstallPromptEvent = Event & {
@@ -65,7 +66,9 @@ export default function InstallPrompt() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  if (!visible) return null;
+  // On the session page it would cover Begin.
+  const { pathname } = useLocation();
+  if (!visible || pathname === "/session") return null;
 
   const dismiss = () => {
     setVisible(false);

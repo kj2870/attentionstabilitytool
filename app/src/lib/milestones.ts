@@ -9,7 +9,7 @@
 //   3. The difference = newly unlocked milestones to display on the summary
 // ---------------------------------------------------------------------------
 
-import type { SessionRecord } from "./storage";
+import { toLocalDateKey, type SessionRecord } from "./storage";
 
 export type Milestone = {
   id: string;
@@ -36,12 +36,12 @@ function totalStillnessMinutes(history: SessionRecord[]): number {
 function dayStreak(history: SessionRecord[]): number {
   if (history.length === 0) return 0;
   const days = new Set(
-    history.map((r) => new Date(r.date).toISOString().slice(0, 10))
+    history.map((r) => toLocalDateKey(r.date))
   );
   let streak = 0;
   const cursor = new Date();
   for (;;) {
-    const key = cursor.toISOString().slice(0, 10);
+    const key = toLocalDateKey(cursor.toISOString());
     if (days.has(key)) {
       streak += 1;
       cursor.setDate(cursor.getDate() - 1);

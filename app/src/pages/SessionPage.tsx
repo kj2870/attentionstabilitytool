@@ -31,6 +31,7 @@ import {
 import { getQuoteForDay } from "../lib/quotes";
 import { detectNewlyUnlocked } from "../lib/milestones";
 import { SessionAudioController } from "../lib/sessionAudio";
+import { keepMediaOffline } from "../lib/offlineMedia";
 import {
   defaultSessionSettings,
   type SessionSettings,
@@ -569,8 +570,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   // natural finish, partial on "end early". This is what gets persisted, so
   // an early end never records an 11-minute session.
   const elapsedAtEndRef = useRef(0);
-  // The record auto-saved at completion. Also acts as a once-guard so the
-  // completion effect can't double-save (React StrictMode re-runs effects).
+  const completionHandledRef = useRef(false);
+  // The record as last saved, whether finished or not.
   const completedRecordRef = useRef<SessionRecord | null>(null);
   const [settings] = useState<SessionSettings>(defaultSessionSettings);
 
@@ -756,7 +757,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
 
       if (error instanceof DOMException && error.name === "NotAllowedError") {
         setCameraState("denied");
-        setCameraError("Camera permission was denied.");
+        setCameraError("Camera access is off. Allow it in your browser’s site settings, then try again.");
         return;
       }
 
@@ -767,7 +768,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       }
 
       setCameraState("error");
-      setCameraError("Unable to access camera.");
+      setCameraError("Couldn’t open the camera. Another app may be using it.");
     }
   };
   // Blink event state machine with duration + debounce filtering.
@@ -818,6 +819,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   useEffect(() => {
     const audioController = audioRef.current;
     audioController.preload();
+    void keepMediaOffline();
 
     return () => {
       audioController.cleanup();
@@ -849,24 +851,18 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     return () => window.clearTimeout(id);
   }, [sessionComplete, settings]);
 
-  // Session completion: release the camera and auto-save the record
-  // immediately — closing the tab on the summary screen must never lose a
-  // completed session. "Done" only patches the optional note in afterwards.
-  useEffect(() => {
-    if (!sessionComplete) return;
-    if (completedRecordRef.current) return; // once-guard (StrictMode re-runs)
-
-    const gaze = trial ? null : recorder.summary(performance.now());
-    disableCamera();
-
+  // Writes the sit to this device. Safe to call again as a sit goes on: it keeps
+  // one ID, so a later save replaces the earlier one.
+  const saveSit = (elapsed: number) => {
     // A sit stopped within its first minute is a false start, not practice.
-    if (trial || elapsedAtEndRef.current < MIN_SAVED_SECONDS) return;
-    const history = loadHistory();
+    if (elapsed < MIN_SAVED_SECONDS) return;
+    const gaze = recorder.summary(performance.now());
+    const previous = completedRecordRef.current;
     const record: SessionRecord = {
-      id: crypto.randomUUID(),
-      date: new Date().toISOString(),
+      id: previous?.id ?? crypto.randomUUID(),
+      date: previous?.date ?? new Date().toISOString(),
       // True elapsed time — partial when the session was ended early.
-      durationMin: Number((elapsedAtEndRef.current / 60).toFixed(1)),
+      durationMin: Number((elapsed / 60).toFixed(1)),
       feeling: "",
       // Left out, not zero, when there was no camera or it couldn't see enough:
       // "not measured" must never look like "not steady".
@@ -881,13 +877,45 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       }),
     };
 
-    const unlocked = detectNewlyUnlocked(history, record);
+    const unlocked = detectNewlyUnlocked(loadHistory().filter(sit => sit.id !== record.id), record);
     if (unlocked.length > 0) record.newMilestones = unlocked;
 
     completedRecordRef.current = record;
     saveSession(accountId, record);
-    void syncHistory(accountId).catch(() => {});
+  };
 
+  // A sit can also end without "end early": the tab closes, the phone locks, or
+  // a back swipe leaves the page. Save what was done as it happens. If the
+  // person comes back, the finished sit replaces this copy.
+  const saveUnfinishedRef = useRef(() => {});
+  useLayoutEffect(() => {
+    saveUnfinishedRef.current = () => {
+      if (isRunning && !trial) saveSit(elapsedSeconds);
+    };
+  });
+  useEffect(() => {
+    const onHide = () => { if (document.hidden) saveUnfinishedRef.current(); };
+    const onLeave = () => saveUnfinishedRef.current();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onLeave);
+      onLeave();
+    };
+  }, []);
+
+  // Session completion: release the camera and auto-save the record
+  // immediately — closing the tab on the summary screen must never lose a
+  // completed session. "Done" only patches the optional note in afterwards.
+  useEffect(() => {
+    if (!sessionComplete) return;
+    if (completionHandledRef.current) return; // once-guard (StrictMode re-runs)
+    completionHandledRef.current = true;
+
+    if (!trial) saveSit(elapsedAtEndRef.current);
+    disableCamera();
+    void syncHistory(accountId).catch(() => {});
   }, [sessionComplete]);
 
 
@@ -1309,6 +1337,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const handleStart = async () => {
     if (sessionComplete || isRunning || startingRef.current) return;
     startingRef.current = true;
+    audioRef.current.unlock(); // must stay first: phones only allow this within the tap
 
     setSaved(false);
     setIsPaused(false);
@@ -1538,6 +1567,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
             {/* In-session controls: pause + end-early, centred at the bottom. */}
             {isRunning && (
               <div
+                className="session-controls"
                 style={{
                   position: "fixed",
                   bottom: "calc(24px + env(safe-area-inset-bottom))",
@@ -1677,6 +1707,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     Tracked text gets paddingLeft equal to the tracking so the
                     trailing letter-space doesn't skew centering. */}
                 <div
+                  className="session-words"
                   style={{
                     minHeight: "110px",
                     display: "flex",
@@ -1791,6 +1822,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                 {/* Visual container — all layers stack absolutely at center via FadeWrappers
                     so cross-fades never push elements off-axis or overlap horizontally. */}
                 <div
+                  className="session-visual"
                   style={{
                     position: "relative",
                     width: "100%",
@@ -2064,7 +2096,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     : "Test rounds stay in this tab. Turn off Gaze test to begin an ordinary sit.")}</small>}
                   <button
                     className="button-outline"
-                    disabled={cameraState === "requesting" || (!!trial && !trialReady)}
+                    disabled={!!trial && !trialReady}
                     onClick={handleStart}
                   >
                     Begin
