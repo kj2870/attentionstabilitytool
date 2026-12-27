@@ -139,8 +139,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dhammapada 282",
   },
   {
-    text: "Two birds share the same tree. One tastes its sweet fruit, while the other silently watches.",
-    source: "Mundaka Upanishad 3.1.1",
+    text: "Without a steady mind there is no meditation. Without meditation there is no peace. And without peace, how can there be happiness?",
+    source: "Bhagavad Gita 2.66",
   },
 
   // --- Days 33-48: pointing inward -----------------------------------------
@@ -205,8 +205,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dogen, Genjokoan",
   },
   {
-    text: "Just as a deep lake is clear and still, the wise become peaceful upon hearing the teachings.",
-    source: "Dhammapada 82",
+    text: "Like a flame without smoke, the light within is the same today and tomorrow.",
+    source: "Katha Upanishad 2.1.13",
   },
 ];
 
