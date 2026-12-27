@@ -5,7 +5,7 @@ import { SessionGazeTrial } from "../lib/sessionGazeTrial";
 import { measurement } from "../lib/gazeMeasurement";
 import { GazeRecorder, HEAD_TOLERANCE, IRIS_TOLERANCE, type GazeSummary } from "../lib/gazeRecorder";
 import { EyelidState } from "../lib/eyelids";
-import { framingHint, SteadyHint } from "../lib/framing";
+import { faceInFrame, framingHint, SteadyHint } from "../lib/framing";
 import "./SessionRoom.css";
 import MeditationBackground from "../components/MeditationBackground";
 import BodyGuideOverlay from "../components/BodyGuideOverlay";
@@ -550,6 +550,10 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const [setupStep, setSetupStep] = useState<"position" | "flame">("position");
   const [setupHint, setSetupHint] = useState<string | null>("Getting the camera ready…");
   const [setupSlow, setSetupSlow] = useState(false);
+  // With the camera on, Begin stays locked until it can see the person.
+  const [inFrame, setInFrame] = useState(false);
+  // The tracker has sent nothing for a long time, e.g. on a slow connection.
+  const [checkStalled, setCheckStalled] = useState(false);
   // Set once the flame has finished fading in; frames before that don't count.
   const flameShownAtRef = useRef(Infinity);
   const startingRef = useRef(false);
@@ -640,6 +644,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const positioning = inSetup && setupStep === "position";
   const aligning = inSetup && setupStep === "flame";
   const setupReady = trial ? trialReady : gazeReady;
+  // The camera is optional. Once it is on, the person has to be in frame to
+  // begin, unless the tracker won't load and there is nothing to check with.
+  const cannotCheck = !!cameraStream && (trackerFailed || checkStalled);
+  const canBegin = trial ? trialReady
+    : cameraStream ? cannotCheck || (inSetup && inFrame)
+    : cameraState !== "requesting";
   const showDiya = (isRunning && isGazePhase) || aligning;
   const flameRound = getFlameRound(currentPhase, phaseSecondsLeft);
   const roundId = isRunning && isGazePhase ? currentPhase.id : "";
@@ -715,6 +725,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     setGazeReady(false);
     setSetupStep("position");
     setSetupHint("Getting the camera ready…");
+    latestSnapshotRef.current = null;
   };
 
   // Requests webcam access and stores stream state for preview/detection loops.
@@ -989,6 +1000,32 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     }, 200);
     return () => window.clearInterval(id);
   }, [positioning]);
+
+  // Is the person in the picture? Checked all the way until Begin, so walking
+  // away locks it again. Short waits keep one odd frame from flipping it.
+  useEffect(() => {
+    if (!inSetup) return;
+    const started = performance.now();
+    let current = false;
+    let changedSince: number | null = null;
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const seen = latestSnapshotRef.current;
+      setCheckStalled(!seen && now - started > 25_000);
+      const visible = !!seen && now - seen.at < 1000 && faceInFrame(seen.snapshot);
+      if (visible === current) { changedSince = null; return; }
+      changedSince ??= now;
+      if (now - changedSince < (visible ? 400 : 800)) return;
+      current = visible;
+      changedSince = null;
+      setInFrame(visible);
+    }, 200);
+    return () => {
+      window.clearInterval(id);
+      setInFrame(false);
+      setCheckStalled(false);
+    };
+  }, [inSetup]);
 
   useEffect(() => {
     attachStreamToVideo(sessionVideoRef.current, cameraStream);
@@ -1339,7 +1376,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
 
 
   const handleStart = async () => {
-    if (sessionComplete || isRunning || startingRef.current) return;
+    if (!canBegin || sessionComplete || isRunning || startingRef.current) return;
     startingRef.current = true;
     audioRef.current.unlock(); // must stay first: phones only allow this within the tap
 
@@ -1395,7 +1432,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       : "";
 
   const primaryInstruction = positioning ? (setupHint ?? "Looks good.")
-    : aligning ? (setupReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your screen at eye level." : sessionComplete
+    : aligning ? (!inFrame && !checkStalled ? "Bring your face into view." : setupReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your screen at eye level." : sessionComplete
     ? ""
     : isBodyPhase || isGazePhase || isEyesClosedPhase || isIntegratePhase
     ? ""
@@ -2048,7 +2085,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                 // exactly where it will during the rounds.
                 <div className={`session-start${aligning ? " session-start--flame" : ""}`}>
                   {positioning && (
-                    <button type="button" className="session-setup-link" onClick={() => setSetupStep("flame")}>
+                    <button type="button" className="session-setup-link" disabled={!inFrame} onClick={() => setSetupStep("flame")}>
                       Continue
                     </button>
                   )}
@@ -2068,8 +2105,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                       </button>
                     </>
                   )}
-                  {cameraStream && trackerFailed && !trial && (
-                    <small role="status">Gaze tracking couldn’t load. You can still begin; this sit won’t be measured.</small>
+                  {cannotCheck && !trial && (
+                    <small role="status">The camera check couldn’t load. You can still begin, but this sit may not be measured.</small>
                   )}
 
                   {!cameraStream && !trial && (
@@ -2101,7 +2138,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     : "Test rounds stay in this tab. Turn off Gaze test to begin an ordinary sit.")}</small>}
                   <button
                     className="button-outline"
-                    disabled={!!trial && !trialReady}
+                    disabled={!canBegin}
                     onClick={handleStart}
                   >
                     Begin

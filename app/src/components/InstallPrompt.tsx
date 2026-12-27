@@ -70,7 +70,7 @@ export default function InstallPrompt() {
   // Home has room for both only on taller phones.
   const { pathname } = useLocation();
   const roomy = window.innerHeight >= 740;
-  const allowed = ["/instructions", "/about", "/privacy"].includes(pathname) || (pathname === "/" && roomy);
+  const allowed = ["/instructions", "/about", "/privacy", "/terms"].includes(pathname) || (pathname === "/" && roomy);
   if (!visible || !allowed) return null;
 
   const dismiss = () => {

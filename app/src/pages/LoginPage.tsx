@@ -1,3 +1,4 @@
+import TermsNote from "../components/TermsNote";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Diya from "../components/Diya";
@@ -88,6 +89,7 @@ export default function LoginPage() {
           )}
           {isLoading ? "Redirecting…" : "Continue with Google"}
         </button>
+        <TermsNote />
 
         <Link
           to="/onboarding"

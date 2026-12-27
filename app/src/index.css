@@ -432,6 +432,9 @@ button.button-outline:not(:disabled):active {
   min-width: 210px;
 }
 
+.terms-note { max-width: 40ch; margin: 14px 0 0; font: 400 14px/1.5 "Mukta", sans-serif; text-align: center; color: #a99b87; }
+.terms-note a { color: #c9bba7; text-underline-offset: 3px; }
+
 .onboarding__error {
   max-width: 32ch;
   margin: 0;

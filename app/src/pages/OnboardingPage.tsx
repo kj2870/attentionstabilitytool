@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import brassDiya from "../assets/brass-diya.webp";
+import TermsNote from "../components/TermsNote";
 import { signInWithGoogle } from "../lib/auth";
 
 export default function OnboardingPage() {
@@ -37,6 +38,7 @@ export default function OnboardingPage() {
         </svg>
         {isLoading ? "Redirecting…" : "Continue with Google"}
       </button>
+      <TermsNote />
       <p className="onboarding__error" role="status">{authError}</p>
 
       <nav className="onboarding__links" aria-label="Before signing in">
