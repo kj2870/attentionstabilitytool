@@ -36,16 +36,16 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Zhuangzi",
   },
   {
-    text: "The journey of a thousand li commenced with a single step.",
+    text: "The tree which fills the arms grew from the tiniest sprout.",
     source: "Lao Tzu, Tao Te Ching 64 · James Legge translation",
   },
   {
-    text: "Peace may be reached by the even sending forth and control of the life-breath.",
-    source: "Patanjali, Yoga Sutras 1.34 · Charles Johnston translation",
+    text: "When the breath wanders, the mind is unsteady. When the breath is calm, the mind is calm.",
+    source: "after Hatha Yoga Pradipika 2.2",
   },
   {
-    text: "The posture is steady and easeful.",
-    source: "Patanjali, Yoga Sutras 2.46",
+    text: "Sit upright and still, body, head and neck in line, and let the gaze rest.",
+    source: "after Bhagavad Gita 6.13",
   },
   {
     text: "Feelings come and go like clouds in a windy sky. Conscious breathing is my anchor.",
@@ -90,12 +90,12 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dhammapada, verse 103",
   },
   {
-    text: "You are your own refuge. Who else could be the refuge?",
-    source: "Dhammapada, verse 160",
+    text: "Rest a steady gaze on one small point, with the whole mind gathered there.",
+    source: "after Hatha Yoga Pradipika 2.31, on trataka",
   },
   {
-    text: "Let right deeds be thy motive, not the fruit which comes from them.",
-    source: "Bhagavad Gita 2.47 · Edwin Arnold translation",
+    text: "Concentration is holding the mind in one place.",
+    source: "after Patanjali, Yoga Sutras 3.1",
   },
   {
     text: "When the mind is still, the one who sees rests in their own true nature.",
@@ -118,8 +118,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Kabir",
   },
   {
-    text: "Two birds, close companions, share one tree. One eats the sweet fruit; the other simply watches.",
-    source: "after Mundaka Upanishad 3.1.1",
+    text: "As an archer straightens an arrow, the wise straighten the trembling, unsteady mind.",
+    source: "after Dhammapada, verse 33",
   },
   {
     text: "When the five senses are stilled, when the mind is stilled, when the intellect is stilled — that, say the wise, is the highest state.",
@@ -168,8 +168,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Chandogya Upanishad 6.8.7",
   },
   {
-    text: "This very place is the lotus land; this very body, the Buddha.",
-    source: "Hakuin, Song of Zazen",
+    text: "Be a lamp unto yourself.",
+    source: "after the Buddha, Mahaparinibbana Sutta",
   },
   {
     text: "At this moment, what is there to seek?",
@@ -196,8 +196,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Lao Tzu, Tao Te Ching 78",
   },
   {
-    text: "He who knows other men is discerning; he who knows himself is intelligent.",
-    source: "Lao Tzu, Tao Te Ching 33 · James Legge translation",
+    text: "From the unreal, lead me to the real. From darkness, lead me to light.",
+    source: "after Brihadaranyaka Upanishad 1.3.28",
   },
   {
     text: "The whole moon and the entire sky are reflected in one dewdrop on the grass.",
