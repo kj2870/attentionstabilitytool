@@ -390,10 +390,11 @@ async function syncAccount(accountId: string) {
   if (failure) throw failure;
 }
 
-export function getMandalaDay(records: SessionRecord[] = loadHistory()) {
-  const uniqueDaysCount = new Set(records.map((record) => toLocalDateKey(record.date)))
-    .size;
-
-  return Math.min(uniqueDaysCount, 48);
+/** Different days practiced, without an upper limit. */
+export function getPracticeDays(records: SessionRecord[] = loadHistory()) {
+  return new Set(records.map((record) => toLocalDateKey(record.date))).size;
 }
 
+export function getMandalaDay(records: SessionRecord[] = loadHistory()) {
+  return Math.min(getPracticeDays(records), 48);
+}

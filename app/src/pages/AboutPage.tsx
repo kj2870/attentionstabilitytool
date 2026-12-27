@@ -97,6 +97,12 @@ export default function AboutPage() {
           </section>
         ))}
       </details>
+
+      <p className="about-quotes">
+        The quotations that close each sit are drawn from classical spiritual
+        texts and recorded teachings, rendered in contemporary English for
+        clarity and readability.
+      </p>
     </article>
   );
 }

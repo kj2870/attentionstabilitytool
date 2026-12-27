@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   getCurrentStreak,
   getFlexibleStreak,
+  getMandalaDay,
+  getPracticeDays,
   type SessionRecord,
 } from "./storage";
 
@@ -49,3 +51,11 @@ describe("getFlexibleStreak", () => {
   });
 });
 
+describe("days practiced", () => {
+  it("keeps counting past 48 while the mandala stays complete", () => {
+    const history = Array.from({ length: 50 }, (_, i) => record(i));
+    expect(getMandalaDay(history)).toBe(48);
+    expect(getPracticeDays(history)).toBe(50);
+    expect(getPracticeDays([record(0), record(0)])).toBe(1);
+  });
+});
