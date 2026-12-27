@@ -125,7 +125,7 @@ Written to `localStorage` the instant the session completes, then synced to Supa
 | Database | Supabase Postgres — `sessions` + `profiles`, row-level security |
 | Local cache | `localStorage` — the primary store; Supabase is background sync |
 | Audio | HTML `<audio>` for beds/gong + Web Audio synthesis for transition tones |
-| PWA | `vite-plugin-pwa` — service worker precaches audio + diya video |
+| PWA | `vite-plugin-pwa` — service worker precaches audio + diya round videos |
 | Deployment | Vercel — SPA rewrites + CSP / security headers via [`vercel.json`](vercel.json) |
 | Testing | Vitest — script invariants and streak arithmetic |
 | CI | GitHub Actions — typecheck + lint + tests on push / PR |
@@ -227,7 +227,7 @@ npm run test
 ```
 .
 ├── src/                       # Application source (see structure above)
-├── public/                    # Static: diya video, favicons, PWA icons
+├── public/                    # Static: diya round videos, favicons, PWA icons
 ├── supabase-schema-v4.sql     # Canonical schema — run this on a fresh Supabase project
 ├── supabase-schema.sql        # Historical — pre-v4
 ├── supabase-migration-v2.sql  # Historical — pre-v4
