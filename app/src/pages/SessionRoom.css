@@ -19,3 +19,22 @@
 .session-closing__note textarea { display: block; box-sizing: border-box; width: 100%; margin: 12px 0 6px; padding: 10px 12px; resize: vertical; color: #efe4d3; background: #17130f; border: 1px solid #776957; border-radius: 4px; font: inherit; }
 
 .session-camera-choice { display: grid; justify-items: center; gap: 8px; color: #c9bba7; }
+.session-start { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.session-start--flame { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); gap: 8px; }
+.session-start--flame .button-outline { order: -1; }
+.session-start--flame small { order: -2; color: #c9bba7; }
+.session-setup-link { background: none; border: 0; padding: 4px 8px; font-size: 15px; color: #a99b87; cursor: pointer; text-underline-offset: 4px; }
+.session-setup-link:hover { color: #e4d7c5; text-decoration: underline; }
+.session-setup-link:focus-visible { outline: 2px solid #edc386; outline-offset: 2px; border-radius: 4px; }
+
+.session-mirror { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.session-mirror__glass { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 50% / 46%; box-shadow: 0 0 0 1px rgba(237, 195, 134, .3), 0 0 60px rgba(255, 170, 80, .1); transition: box-shadow .8s ease; }
+.session-mirror--good .session-mirror__glass { box-shadow: 0 0 0 2px rgba(255, 205, 140, .8), 0 0 80px rgba(255, 170, 80, .28); }
+.session-mirror video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: sepia(.18) brightness(.95); }
+.session-mirror__outline { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(closest-side, transparent 72%, rgba(14, 11, 8, .55)); }
+.session-mirror--position { width: clamp(200px, 28vw, 270px); opacity: 1; transition: opacity .9s ease; }
+/* Fades first, then shrinks once it can no longer be seen. */
+.session-mirror--hidden { width: 1px; height: 1px; overflow: hidden; opacity: .01; pointer-events: none; transition: opacity .9s ease, width 0s .9s, height 0s .9s; }
+.session-mirror--debug { position: fixed; left: auto; top: 18px; right: 18px; transform: none; width: 160px; z-index: 40; opacity: .8; }
+.session-mirror--debug .session-mirror__glass { border-radius: 14px; aspect-ratio: 4 / 3; }
+@media (prefers-reduced-motion: reduce) { .session-mirror, .session-mirror__glass { transition: none; } }

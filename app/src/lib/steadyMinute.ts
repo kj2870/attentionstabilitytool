@@ -11,8 +11,17 @@ const median = (values: number[]) => {
   return (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2;
 };
 
+// How far closed counts as a blink, relative to this person's own open eyes.
+export const blinkBelow = (base: Gaze) => Math.max(0.1, base.ear * 0.65);
+
 export function calibrate(samples: Frame[]): Gaze | null {
-  const valid = samples.filter((s): s is Frame & { gaze: Gaze } => !!s.gaze && s.gaze.ear >= 0.15);
+  // Naturally narrow eyes can rest near 0.15, so judge blinks against the
+  // person's own median rather than a fixed idea of "open".
+  const seen = samples.filter((s): s is Frame & { gaze: Gaze } => !!s.gaze);
+  if (seen.length < 15) return null;
+  const openLevel = median(seen.map(s => s.gaze.ear));
+  if (openLevel < 0.13) return null; // eyes shut
+  const valid = seen.filter(s => s.gaze.ear >= openLevel * 0.65);
   const covered = valid.reduce((sum, sample, i) => {
     const dt = i ? sample.at - valid[i - 1].at : 0;
     return sum + (dt <= maxGap ? dt : 0);
@@ -26,7 +35,7 @@ export function calibrate(samples: Frame[]): Gaze | null {
   return close.length >= valid.length * 0.8 ? base : null;
 }
 
-function headDelta(a: Gaze, b: Gaze) {
+export function headDelta(a: Gaze, b: Gaze) {
   return Math.max(Math.abs(a.yaw - b.yaw), Math.abs(a.pitch - b.pitch), Math.abs(a.roll - b.roll));
 }
 
@@ -39,7 +48,7 @@ export function scoreMinute(frames: Frame[], base: Gaze, threshold: number) {
     if (at < 0 || at > ROUND || at <= previousTime) continue;
     const dt = at - previousTime;
     previousTime = at;
-    const blink = gaze !== null && gaze.ear < Math.max(0.12, base.ear * 0.65);
+    const blink = gaze !== null && gaze.ear < blinkBelow(base);
     if (blink) reopenAt = at + 100;
     if (!gaze || blink || at < reopenAt) {
       state = gaze ? 'Blink' : 'Tracking unavailable';

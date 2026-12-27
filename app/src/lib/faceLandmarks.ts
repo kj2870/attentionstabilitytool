@@ -12,8 +12,6 @@ export type EyeMetricsSnapshot = {
   eyeOpenAvg: number;
   // Convenience flag for "closed-like" eye state in this frame.
   blinkLikely: boolean;
-  // Hysteresis-based eye state used by the blink event logic.
-  eyeState: "open" | "closed";
 
   // --- New fields for confident gaze tracking ---
   // Eye Aspect Ratio (EAR) per eye — robust to head tilt and distance.
@@ -21,10 +19,11 @@ export type EyeMetricsSnapshot = {
   rightEAR: number;
   // Mean EAR of both eyes; primary signal for "eyes open" going forward.
   earAvg: number;
-  // Iris centre position normalised within each eye socket.
-  // x: 0 = looking outward, 0.5 = centred, 1 = looking inward.
-  // y: 0 = looking up, 0.5 = centred, 1 = looking down.
-  // Both expressed relative to the eye's own corners so they're invariant to head pose.
+  // Iris centre relative to the line between the eye's own corners, in eye
+  // widths, so one unit means the same thing on both axes.
+  // x: 0 = the corner at image left, 1 = the corner at image right.
+  // y: 0.5 = on the corner line, larger = lower.
+  // Eyelids are deliberately not part of this: they drift during a long gaze.
   leftIrisX: number;
   leftIrisY: number;
   rightIrisX: number;
@@ -45,6 +44,11 @@ export type EyeMetricsSnapshot = {
   headRoll: number;
   // True if a head pose matrix was produced this frame.
   headPoseAvailable: boolean;
+
+  // Face bounds as fractions of the video frame, for camera setup.
+  faceCenterX: number;
+  faceCenterY: number;
+  faceHeight: number;
 };
 
 // --- Landmark indices (MediaPipe Face Landmarker, 478-point mesh) ---
@@ -65,6 +69,14 @@ const RIGHT_IRIS_CENTER = 473;
 
 type Pt = { x: number; y: number };
 
+// Landmarks arrive as fractions of the frame's width and height, so a unit of x
+// and a unit of y differ on any frame that isn't square. Scale to pixels before
+// measuring a shape, or the same eye reads twice as open on a laptop as on a
+// phone held upright.
+function toPixels(p: Pt, width: number, height: number): Pt {
+  return { x: p.x * width, y: p.y * height };
+}
+
 function dist(a: Pt, b: Pt): number {
   const dx = a.x - b.x;
   const dy = a.y - b.y;
@@ -72,7 +84,7 @@ function dist(a: Pt, b: Pt): number {
 }
 
 // Standard Eye Aspect Ratio computation. Returns ~0.30+ for open, ~0.10 for closed.
-function computeEAR(landmarks: Pt[], idx: number[]): number {
+export function computeEAR(landmarks: Pt[], idx: number[]): number {
   const p1 = landmarks[idx[0]];
   const p2 = landmarks[idx[1]];
   const p3 = landmarks[idx[2]];
@@ -121,42 +133,33 @@ function extractEulerAngles(matrix: number[]): { yaw: number; pitch: number; rol
   return { yaw, pitch, roll };
 }
 
-// Returns iris position relative to its own eye socket, normalised 0..1 in both axes.
-// Uses the outer/inner corners and the top/bottom eyelid landmarks to define the local frame.
-function computeIrisPosition(
+// Returns the iris centre in the eye's own frame: along the corner-to-corner
+// line (x) and across it (y), both in eye widths. Following the corner line
+// keeps a head tilt from reading as an eye movement.
+export function computeIrisPosition(
   landmarks: Pt[],
   irisCenterIdx: number,
   outerIdx: number,
-  innerIdx: number,
-  topIdx: number,
-  bottomIdx: number
+  innerIdx: number
 ): { x: number; y: number; available: boolean } {
+  const missing = { x: 0.5, y: 0.5, available: false };
   const iris = landmarks[irisCenterIdx];
-  if (!iris) return { x: 0.5, y: 0.5, available: false };
-
   const outer = landmarks[outerIdx];
   const inner = landmarks[innerIdx];
-  const top = landmarks[topIdx];
-  const bottom = landmarks[bottomIdx];
+  if (!iris || !outer || !inner) return missing;
 
-  if (!outer || !inner || !top || !bottom) {
-    return { x: 0.5, y: 0.5, available: false };
-  }
+  // Order corners by x so both eyes share one direction and can be averaged.
+  const [a, b] = outer.x <= inner.x ? [outer, inner] : [inner, outer];
+  const width = dist(a, b);
+  if (width === 0) return missing;
 
-  // Order corners by x so the normalisation is consistent regardless of which eye.
-  const xMin = Math.min(outer.x, inner.x);
-  const xMax = Math.max(outer.x, inner.x);
-  const yMin = Math.min(top.y, bottom.y);
-  const yMax = Math.max(top.y, bottom.y);
-
-  const w = xMax - xMin;
-  const h = yMax - yMin;
-
-  if (w === 0 || h === 0) return { x: 0.5, y: 0.5, available: false };
-
+  const ux = (b.x - a.x) / width;
+  const uy = (b.y - a.y) / width;
+  const mx = iris.x - (a.x + b.x) / 2;
+  const my = iris.y - (a.y + b.y) / 2;
   return {
-    x: (iris.x - xMin) / w,
-    y: (iris.y - yMin) / h,
+    x: 0.5 + (mx * ux + my * uy) / width,
+    y: 0.5 + (my * ux - mx * uy) / width,
     available: true,
   };
 }
@@ -212,7 +215,6 @@ export class SessionFaceLandmarker {
         rightEyeOpen: 0,
         eyeOpenAvg: 0,
         blinkLikely: false,
-        eyeState: "open",
         leftEAR: 0,
         rightEAR: 0,
         earAvg: 0,
@@ -227,6 +229,9 @@ export class SessionFaceLandmarker {
         headPitch: 0,
         headRoll: 0,
         headPoseAvailable: false,
+        faceCenterX: 0.5,
+        faceCenterY: 0.5,
+        faceHeight: 0,
       };
     }
 
@@ -256,40 +261,28 @@ export class SessionFaceLandmarker {
     );
     const eyeOpenAvg = (leftEyeOpen + rightEyeOpen) / 2;
 
-    // --- Hysteresis on legacy signal so existing blink detection keeps its tuning ---
-    let eyeState: "open" | "closed" = "open";
-    if (eyeOpenAvg < 0.0105) {
-      eyeState = "closed";
-    } else if (eyeOpenAvg > 0.0145) {
-      eyeState = "open";
-    }
-    const blinkLikely = eyeState === "closed";
+    const blinkLikely = eyeOpenAvg < 0.0105;
 
     // --- New robust signals ---
-    const leftEAR = computeEAR(landmarks, LEFT_EYE_EAR);
-    const rightEAR = computeEAR(landmarks, RIGHT_EYE_EAR);
+    const pixels = landmarks.map((p) => toPixels(p, video.videoWidth, video.videoHeight));
+    const leftEAR = computeEAR(pixels, LEFT_EYE_EAR);
+    const rightEAR = computeEAR(pixels, RIGHT_EYE_EAR);
     const earAvg = (leftEAR + rightEAR) / 2;
 
-    const leftIris = computeIrisPosition(
-      landmarks,
-      LEFT_IRIS_CENTER,
-      33,
-      133,
-      LEFT_EYE_TOP,
-      LEFT_EYE_BOTTOM
-    );
-    const rightIris = computeIrisPosition(
-      landmarks,
-      RIGHT_IRIS_CENTER,
-      263,
-      362,
-      RIGHT_EYE_TOP,
-      RIGHT_EYE_BOTTOM
-    );
+    const leftIris = computeIrisPosition(pixels, LEFT_IRIS_CENTER, 33, 133);
+    const rightIris = computeIrisPosition(pixels, RIGHT_IRIS_CENTER, 263, 362);
 
     const irisAvailable = leftIris.available && rightIris.available;
     const irisX = (leftIris.x + rightIris.x) / 2;
     const irisY = (leftIris.y + rightIris.y) / 2;
+
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const p of landmarks) {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
 
     return {
       facePresent: true,
@@ -297,7 +290,6 @@ export class SessionFaceLandmarker {
       rightEyeOpen,
       eyeOpenAvg,
       blinkLikely,
-      eyeState,
       leftEAR,
       rightEAR,
       earAvg,
@@ -312,6 +304,9 @@ export class SessionFaceLandmarker {
       headPitch,
       headRoll,
       headPoseAvailable,
+      faceCenterX: (minX + maxX) / 2,
+      faceCenterY: (minY + maxY) / 2,
+      faceHeight: maxY - minY,
     };
   }
 

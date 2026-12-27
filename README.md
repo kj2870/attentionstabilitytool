@@ -17,18 +17,20 @@ You relax eight muscle groups, then take ten paced breaths (four seconds in, eig
 
 ## How gaze tracking works
 
-[MediaPipe Face Landmarker](app/src/lib/faceLandmarks.ts) runs in your browser. Before the session, Drishti uses the median iris position and head angle from 90 usable frames as your baseline. If you start sooner, it uses samples from the opening 30 seconds when available.
+[MediaPipe Face Landmarker](app/src/lib/faceLandmarks.ts) runs in your browser. Setup has two steps. First a mirror view helps you [get into position](app/src/lib/framing.ts). Then the mirror fades, the flame appears, and Drishti takes the median iris position and head angle from three steady seconds as your baseline. The two never overlap, because people look at themselves when they can see themselves.
 
-Once a second during each gaze round, [Drishti checks](app/src/pages/SessionPage.tsx) whether your gaze is steady.
+Early in each round, Drishti looks for another steady hold and re-centers on it if you have shifted only a little. This is also how it gets a baseline if you skip setup.
+
+[Drishti scores](app/src/lib/gazeRecorder.ts) each second of gazing from every camera frame in it.
 
 | Signal | What counts as steady |
 | --- | --- |
-| Eyes | The average eye aspect ratio (lid gap relative to eye width) exceeds 0.18, with no detected blink that second. |
-| Iris position | The iris center stays within 8% of eye width horizontally and 8% of lid opening vertically relative to baseline. |
-| Head rotation | Turning, nodding and tilting each stay within 8.6° of the starting angle. |
-| Tracking quality | Drishti detected a face within the last 1.5 seconds and hasn’t flagged the signal as poor. |
+| Eyes | Open, compared with how open your own eyes usually are, with no blink that second. |
+| Iris position | At least 80% of frames keep the iris center within 8% of an eye width of the baseline, in both directions. |
+| Head rotation | In those same frames, turning, nodding and tilting each stay within 8.6° of the baseline. |
+| Tracking | Drishti could read your face in at least half of that second's frames. |
 
-If iris or head data is missing, Drishti skips that check. It counts eyelid closures lasting 40–500 milliseconds as blinks, with at least 120 milliseconds between detections.
+Eyelid closures lasting 40–500 milliseconds count as blinks. Up to three seconds at the start of a round are left out while your eyes open and find the flame. If the camera could read less than half of your gazing time, the session is saved without gaze results rather than with a zero.
 
 ## Reading the results
 
