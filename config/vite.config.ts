@@ -9,7 +9,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      // Not "autoUpdate": that reloads every open tab as soon as a new version
+      // is deployed, which would cut off anyone in the middle of a sit.
+      registerType: "prompt",
       // Files in /public to include in the precache (icons, video).
       includeAssets: [
         "favicon.svg",
@@ -49,13 +51,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the diya videos and the ambient/transition audio so the
-        // session works offline and doesn't redownload on each visit.
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,mp4,mp3,woff,woff2}"],
-        // Replaced by diya-round-1..3.mp4; kept in public as a backup only.
-        globIgnores: ["**/node_modules/**/*", "diya-session.mp4"],
-        // Fire ambience is the largest precached asset (~7MB) — bump the cap.
-        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,ico,woff,woff2}"],
+        // Sound and video are stored when a session opens (lib/offlineMedia.ts).
+        // They need range support: Safari won't play media without it.
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/[^/]+\.(?:mp4|mp3)$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "session-media",
+              rangeRequests: true,
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 12, purgeOnQuotaError: true },
+            },
+          },
+        ],
         // Don't cache MediaPipe WASM/model — they're large and update separately.
         navigateFallbackDenylist: [/^\/api\//, /\.task$/, /\.wasm$/],
       },

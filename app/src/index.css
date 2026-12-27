@@ -625,3 +625,6 @@ button.button-outline:not(:disabled):active {
 .privacy-account button { margin-top: 14px; }
 
 .practice-home__diya { object-fit: contain; object-position: center; }
+
+/* The flame's glow is wider than a phone; don't let it make the page slide. */
+#root { overflow-x: clip; }

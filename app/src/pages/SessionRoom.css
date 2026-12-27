@@ -38,3 +38,17 @@
 .session-mirror--debug { position: fixed; left: auto; top: 18px; right: 18px; transform: none; width: 160px; z-index: 40; opacity: .8; }
 .session-mirror--debug .session-mirror__glass { border-radius: 14px; aspect-ratio: 4 / 3; }
 @media (prefers-reduced-motion: reduce) { .session-mirror, .session-mirror__glass { transition: none; } }
+
+/* On narrow screens the progress line runs under pause; sit above it. */
+@media (max-width: 1000px) and (min-height: 600px) { .session-controls { bottom: calc(108px + env(safe-area-inset-bottom)) !important; } }
+
+/* A phone on its side: fit the words, the flame and Begin without scrolling.
+   Overrides the sizes set inline in SessionPage. */
+@media (max-height: 480px) {
+  .session-room { padding: 8px 20px !important; }
+  .session-words { min-height: 52px !important; }
+  .session-visual { min-height: 56dvh !important; }
+  .session-mirror--position { width: 38dvh; }
+  .session-controls { bottom: calc(52px + env(safe-area-inset-bottom)) !important; }
+  .session-start--flame { left: auto; right: calc(24px + env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); }
+}

@@ -99,4 +99,25 @@ describe("account-scoped practice sync", () => {
       { onConflict: "id" },
     );
   });
+
+  it("does not let one rejected sit block the others", async () => {
+    saveSession("a", sit);
+    saveSession("a", { ...sit, id: "sit-b" });
+    api.upsert.mockImplementation(async (row: { id: string }) => ({ error: row.id === "sit-a" ? new Error("bad row") : null }));
+    api.limit.mockResolvedValue({ data: [{ id: "from-phone", date: sit.date, duration_min: 11 }], error: null });
+    await expect(syncHistory("a")).rejects.toThrow("bad row");
+    expect(api.upsert.mock.calls.map(([row]) => row.id)).toContain("sit-b");
+    expect(loadHistory().map(r => r.id)).toContain("from-phone");
+    api.upsert.mockClear();
+    await expect(syncHistory("a")).rejects.toThrow("bad row");
+    expect(api.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a sit and still syncs it when the browser refuses storage", async () => {
+    localStorage.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
+    saveSession("a", sit);
+    expect(loadHistory()).toEqual([sit]);
+    await syncHistory("a");
+    expect(api.upsert).toHaveBeenCalledWith(expect.objectContaining({ id: sit.id }), { onConflict: "id" });
+  });
 });
