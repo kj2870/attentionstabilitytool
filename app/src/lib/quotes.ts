@@ -2,6 +2,8 @@
 // Sequenced as an arc: days 1-16 ground the practice, 17-32 deepen it,
 // 33-48 point past technique toward the self. Sources are the contemplative
 // traditions behind trataka — Yoga Sutras, Gita, Upanishads, Zen, Vedanta.
+// Each must make sense alone, to someone who has never read the source.
+// "after" marks our own plain wording; "attributed to" marks an unverified origin.
 export type DailyQuote = {
   text: string;
   source: string;
@@ -27,7 +29,7 @@ export const DAILY_QUOTES: DailyQuote[] = [
   },
   {
     text: "Muddy water, let stand, becomes clear.",
-    source: "attributed to Lao Tzu",
+    source: "after Lao Tzu, Tao Te Ching 15",
   },
   {
     text: "We do not see our reflection in running water. We see it in still water.",
@@ -50,12 +52,12 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Thich Nhat Hanh",
   },
   {
-    text: "Desires enter his heart, as waters run into the unswelling passive ocean, which, though ever full, yet does not quit its bed.",
-    source: "Bhagavad Gita 2.70 · William Q. Judge translation",
+    text: "Rivers pour into the ocean, and the ocean stays still. So desires may come and go in one who is at peace.",
+    source: "after Bhagavad Gita 2.70",
   },
   {
-    text: "Wise people, after they have listened to the laws, become serene, like a deep, smooth, and still lake.",
-    source: "Dhammapada, verse 82 · Max Müller translation",
+    text: "As a solid rock is not shaken by the wind, wise people falter not amidst blame and praise.",
+    source: "Dhammapada, verse 81 · Max Müller translation",
   },
   {
     text: "Lift yourself by yourself. You alone are your friend; you alone are your enemy.",
@@ -96,16 +98,16 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Bhagavad Gita 2.47 · Edwin Arnold translation",
   },
   {
-    text: "Set your life on fire. Seek those who fan your flames.",
-    source: "Rumi",
+    text: "When the mind is still, the one who sees rests in their own true nature.",
+    source: "after Patanjali, Yoga Sutras 1.3",
   },
   {
-    text: "The quieter you become, the more you are able to hear.",
-    source: "attributed to Rumi",
+    text: "Whenever the mind wanders, restless and unsteady, gently bring it back.",
+    source: "after Bhagavad Gita 6.26",
   },
   {
-    text: "You are the sky. Everything else is just the weather.",
-    source: "Pema Chödrön",
+    text: "By earnestness, by restraint and control, the wise make for themselves an island which no flood can overwhelm.",
+    source: "after Dhammapada, verse 25",
   },
   {
     text: "The present moment is the only time over which we have dominion.",
@@ -116,8 +118,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Kabir",
   },
   {
-    text: "Like two birds on the selfsame tree: one eats the sweet fruit, the other looks on without eating.",
-    source: "Mundaka Upanishad 3.1.1",
+    text: "Two birds, close companions, share one tree. One eats the sweet fruit; the other simply watches.",
+    source: "after Mundaka Upanishad 3.1.1",
   },
   {
     text: "When the five senses are stilled, when the mind is stilled, when the intellect is stilled — that, say the wise, is the highest state.",
@@ -125,7 +127,7 @@ export const DAILY_QUOTES: DailyQuote[] = [
   },
   {
     text: "If you cannot find the truth right where you are, where else do you expect to find it?",
-    source: "Dogen",
+    source: "attributed to Dogen",
   },
   {
     text: "To study the self is to forget the self. To forget the self is to be awakened by all things.",
@@ -162,8 +164,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Ashtavakra Gita 1.3",
   },
   {
-    text: "Thou art that.",
-    source: "Chandogya Upanishad 6.8.7",
+    text: "The finest essence, the self of everything that is: you are that.",
+    source: "after Chandogya Upanishad 6.8.7",
   },
   {
     text: "This very place is the lotus land; this very body, the Buddha.",
@@ -194,15 +196,15 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Lao Tzu, Tao Te Ching 78",
   },
   {
-    text: "Knowing others is intelligence; knowing yourself is true wisdom.",
-    source: "Lao Tzu, Tao Te Ching 33",
+    text: "He who knows other men is discerning; he who knows himself is intelligent.",
+    source: "Lao Tzu, Tao Te Ching 33 · James Legge translation",
   },
   {
     text: "The whole moon and the entire sky are reflected in one dewdrop on the grass.",
     source: "Dogen",
   },
   {
-    text: "When the lamp of the body is steady, the inner flame is seen.",
+    text: "By the light of the self, as by a lamp, one sees what is real.",
     source: "after Svetasvatara Upanishad 2.15",
   },
 ];

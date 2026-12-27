@@ -348,29 +348,12 @@ nav a:active {
   }
 }
 
-/* ── Mobile / Desktop nav toggle ───────────────────────────────────────────
-   On mobile (≤ 700px): hide the top nav header, show the bottom tab bar.
-   On desktop (> 700px): show the top nav header, hide the bottom tab bar.    */
-@media (max-width: 700px) {
-  header {
-    display: none !important;
-  }
-}
-
-
-/* Narrower phones — tighten header nav so it doesn't overflow. */
+/* Phones: the same nav, tightened so all five links fit on one line. */
 @media (max-width: 480px) {
-  header .page-shell {
-    padding: 14px 16px !important;
-  }
-  header nav {
-    gap: 14px !important;
-    font-size: 14px !important;
-  }
-  header nav a {
-    /* Ensure tap target is still 44px tall even with smaller font. */
-    padding: 6px 0;
-  }
+  header .page-shell { padding: 0 clamp(10px, 4vw, 16px) !important; }
+  header nav { gap: clamp(9px, 3.2vw, 14px) !important; font-size: clamp(13px, 3.7vw, 14px) !important; letter-spacing: 0.02em !important; }
+  /* Full-height tap targets. */
+  header nav a { padding: 19px 0 4px !important; margin-bottom: 8px; }
 }
 
 .practice-home {

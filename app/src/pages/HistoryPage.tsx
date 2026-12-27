@@ -477,8 +477,13 @@ export default function HistoryPage({ accountId }: { accountId: string }) {
           <image href={art} width="1440" height="900" />
         </svg>
       ))}
-      <img className="record-landscape__art" src={art}
-        alt={day ? `Growth artwork for day ${day}` : "A seed resting in a clay lamp"} />
+      <picture>
+        {/* Upright screens get a wider view of the same drawing, whose sky and
+            ground carry on past its frame, so the whole ring fits. */}
+        <source media="(max-aspect-ratio: 3/4)" srcSet={`${art}#svgView(viewBox(-664,-431,2769,1731))`} />
+        <img className="record-landscape__art" src={art}
+          alt={day ? `Growth artwork for day ${day}` : "A seed resting in a clay lamp"} />
+      </picture>
     </div>
     <div className="record-landscape__footer">
       <h1>{day ? `Day ${day} of 48` : "Your first sit"}</h1>
@@ -496,9 +501,9 @@ export default function HistoryPage({ accountId }: { accountId: string }) {
       {pendingCount > 0 && <p role="status">Saved on this device. {pendingCount === 1 ? "1 sit is" : `${pendingCount} sits are`} waiting to sync.</p>}
       <section aria-labelledby="record-fortnight">
         <h3 id="record-fortnight">Last 14 days</h3>
-        <div className="record-totals"><div><strong>{daysPracticed}</strong> days practiced</div><div><strong>{minutes}</strong> minutes</div></div>
+        <div className="record-totals"><div><strong>{daysPracticed}</strong> {daysPracticed === 1 ? "day" : "days"} practiced</div><div><strong>{minutes}</strong> {minutes === 1 ? "minute" : "minutes"}</div></div>
         <ol className="record-days" aria-label="Daily practice time">{days.map(d => {
-          const description = `${formatDate(d.date.toISOString())} · ${d.sits} sits · ${Number(d.minutes.toFixed(1))} min`;
+          const description = `${formatDate(d.date.toISOString())} · ${d.sits} ${d.sits === 1 ? "sit" : "sits"} · ${Number(d.minutes.toFixed(1))} min`;
           return <li key={d.date.toDateString()} title={description} aria-label={description}>
             <span className={d.sits ? "record-day-bar practiced" : "record-day-bar"}
               style={{ height: d.sits ? `max(4px, ${100 * d.minutes / tallest}%)` : "2px" }} /></li>;

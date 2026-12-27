@@ -9,6 +9,11 @@
 .session-gaze-readout p { margin: .4rem 0; }
 
 .session-closing { display: grid; justify-items: center; gap: 24px; width: min(100%, 36rem); text-align: center; color: #f0e5d2; }
+.session-closing { position: relative; animation: session-closing-in 1.8s ease both; }
+.session-closing::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 40%; width: min(150vw, 760px); aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255, 170, 90, .13), rgba(210, 130, 60, .05) 50%, transparent); }
+.session-closing__day { margin: -8px 0 4px; font: 400 18px/1.4 "Mukta", sans-serif; color: #edc386; }
+@keyframes session-closing-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .session-closing { animation: none; } }
 .session-closing figure { display: grid; gap: 16px; margin: 0 0 12px; }
 .session-closing blockquote { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.35 "Crimson Text", Georgia, serif; text-wrap: balance; }
 .session-closing figcaption, .session-closing__note { font: 400 18px/1.45 "Mukta", sans-serif; color: #c9bba7; }
