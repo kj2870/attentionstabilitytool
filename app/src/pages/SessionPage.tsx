@@ -12,6 +12,7 @@ import BodyGuideOverlay from "../components/BodyGuideOverlay";
 import BreathGuide from "../components/BreathGuide";
 import SettleHalo from "../components/SettleHalo";
 import BrushstrokeEyes from "../components/BrushstrokeEyes";
+import SafetyNote from "../components/SafetyNote";
 import GazeFlame from "../components/GazeFlame";
 import {
   createSessionScript,
@@ -1391,7 +1392,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       : "";
 
   const primaryInstruction = positioning ? (setupHint ?? "Looks good.")
-    : aligning ? (setupReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your laptop at eye level." : sessionComplete
+    : aligning ? (setupReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your screen at eye level." : sessionComplete
     ? ""
     : isBodyPhase || isGazePhase || isEyesClosedPhase || isIntegratePhase
     ? ""
@@ -2078,7 +2079,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     </div>
                   )}
 
-                  {!aligning && <label className="session-trial-toggle">
+                  {/* A tuning tool, not part of a normal sit: ?debug=true only. */}
+                  {isDebugMode && !aligning && <label className="session-trial-toggle">
                     <input type="checkbox" checked={!!trial} disabled={cameraState === "requesting"}
                       onChange={e => {
                         setTrialReady(false);
@@ -2107,6 +2109,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                       Turn off camera
                     </button>
                   )}
+                  {!aligning && <SafetyNote className="session-safety" />}
                 </div>
               )}
             </div>

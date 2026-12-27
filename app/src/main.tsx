@@ -11,7 +11,8 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <BrowserRouter>
         <Routes>
-          <Route path="/gaze-test" element={<GazeTestPage />} />
+          {/* Tuning tool, for local development only. */}
+          {import.meta.env.DEV && <Route path="/gaze-test" element={<GazeTestPage />} />}
           <Route path="*" element={<App />} />
         </Routes>
       </BrowserRouter>

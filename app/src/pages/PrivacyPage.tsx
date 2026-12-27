@@ -46,7 +46,7 @@ export default function PrivacyPage() {
         <p>
           The camera is optional. Drishti measures your gaze in the browser.
           Video stays on your device. Measurements from a regular sit can be
-          saved to your account. Gaze test results stay in the tab.
+          saved to your account.
         </p>
       </section>
 

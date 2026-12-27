@@ -1,3 +1,4 @@
+import SafetyNote from "../components/SafetyNote";
 import settle from "../assets/instructions/settle.svg";
 import body from "../assets/instructions/body.svg";
 import breath from "../assets/instructions/breath.svg";
@@ -46,6 +47,7 @@ export default function InstructionsPage() {
         <h1 id="instructions-title">Instructions</h1>
         <span>11 minutes · Camera optional</span>
       </div>
+      <SafetyNote className="instructions-safety" />
       <ol className="instructions-list" role="list">
         {steps.map((step, index) => (
           <li key={step.title}>
