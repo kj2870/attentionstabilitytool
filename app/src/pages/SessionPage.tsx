@@ -550,7 +550,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const [setupStep, setSetupStep] = useState<"position" | "flame">("position");
   const [setupHint, setSetupHint] = useState<string | null>("Getting the camera ready…");
   const [setupSlow, setSetupSlow] = useState(false);
-  // Begin stays locked until the camera can see the person.
+  // With the camera on, Begin stays locked until it can see the person.
   const [inFrame, setInFrame] = useState(false);
   // The tracker has sent nothing for a long time, e.g. on a slow connection.
   const [checkStalled, setCheckStalled] = useState(false);
@@ -644,10 +644,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const positioning = inSetup && setupStep === "position";
   const aligning = inSetup && setupStep === "flame";
   const setupReady = trial ? trialReady : gazeReady;
-  // Where the check cannot run at all (no camera, or the tracker won't load),
-  // the sit is still allowed. A refused permission is not one of those cases.
-  const cannotCheck = cameraStream ? trackerFailed || checkStalled : cameraState === "error";
-  const canBegin = trial ? trialReady : cannotCheck || (inSetup && inFrame);
+  // The camera is optional. Once it is on, the person has to be in frame to
+  // begin, unless the tracker won't load and there is nothing to check with.
+  const cannotCheck = !!cameraStream && (trackerFailed || checkStalled);
+  const canBegin = trial ? trialReady
+    : cameraStream ? cannotCheck || (inSetup && inFrame)
+    : cameraState !== "requesting";
   const showDiya = (isRunning && isGazePhase) || aligning;
   const flameRound = getFlameRound(currentPhase, phaseSecondsLeft);
   const roundId = isRunning && isGazePhase ? currentPhase.id : "";
@@ -2103,7 +2105,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                       </button>
                     </>
                   )}
-                  {cameraStream && cannotCheck && !trial && (
+                  {cannotCheck && !trial && (
                     <small role="status">The camera check couldn’t load. You can still begin, but this sit may not be measured.</small>
                   )}
 
@@ -2113,8 +2115,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                         onClick={() => void enableCamera()}>
                         {cameraState === "requesting" ? "Waiting for camera…" : "Enable camera"}
                       </button>
-                      <small role="status">{cameraError ? `${cameraError}${cannotCheck ? " You can begin without it." : ""}`
-                        : "Drishti checks you’re in view before you begin. Video stays on this device."}</small>
+                      <small role="status">{cameraError || "Optional. Video stays on this device."}</small>
                     </div>
                   )}
 
@@ -2135,15 +2136,13 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                   {trial && !aligning && <small>{cameraError || (eyeStatus === "error" ? "Tracker could not load. Try again or turn off Gaze test."
                     : !("requestVideoFrameCallback" in HTMLVideoElement.prototype) ? "Use a current desktop browser to test gaze."
                     : "Test rounds stay in this tab. Turn off Gaze test to begin an ordinary sit.")}</small>}
-                  {(cameraStream || trial || cannotCheck) && (
-                    <button
-                      className="button-outline"
-                      disabled={!canBegin}
-                      onClick={handleStart}
-                    >
-                      Begin
-                    </button>
-                  )}
+                  <button
+                    className="button-outline"
+                    disabled={!canBegin}
+                    onClick={handleStart}
+                  >
+                    Begin
+                  </button>
 
                   {cameraStream && !trial && !aligning && (
                     <button type="button" className="session-setup-link" onClick={disableCamera}>

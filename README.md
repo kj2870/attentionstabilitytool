@@ -2,7 +2,7 @@
 
 Drishti is an 11-minute attention exercise built around candle gazing (*trataka*). You watch a flame on screen for five one-minute rounds. With a webcam, you can see how long you held your gaze steady and how that changed across sessions.
 
-[Try Drishti](https://attentionstabilitytool.vercel.app/) · Google sign-in · Uses your camera
+[Try Drishti](https://attentionstabilitytool.vercel.app/) · Google sign-in · Camera optional
 
 <p>
   <img src="docs/screens/home.png" width="48%" alt="Home screen showing the week's sessions">
@@ -17,7 +17,7 @@ You relax eight muscle groups, then take ten paced breaths (four seconds in, eig
 
 ## How gaze tracking works
 
-[MediaPipe Face Landmarker](app/src/lib/faceLandmarks.ts) runs in your browser. Setup has two steps. First a mirror view helps you [get into position](app/src/lib/framing.ts). Then the mirror fades, the flame appears, and Drishti takes the median iris position and head angle from three steady seconds as your baseline. Begin stays locked until your whole face is in view, unless the device has no working camera or the tracker can’t load. The two steps never overlap, because people look at themselves when they can see themselves.
+[MediaPipe Face Landmarker](app/src/lib/faceLandmarks.ts) runs in your browser. Setup has two steps. First a mirror view helps you [get into position](app/src/lib/framing.ts). Then the mirror fades, the flame appears, and Drishti takes the median iris position and head angle from three steady seconds as your baseline. With the camera on, Begin stays locked until your whole face is in view, unless the tracker can’t load. The two steps never overlap, because people look at themselves when they can see themselves.
 
 Early in each round, Drishti looks for another steady hold and re-centers on it if you have shifted only a little. This is also how it gets a baseline if you skip setup.
 

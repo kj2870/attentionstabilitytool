@@ -45,7 +45,7 @@ export default function InstructionsPage() {
     <article className="reading-page instructions" aria-labelledby="instructions-title">
       <div className="instructions-heading">
         <h1 id="instructions-title">Instructions</h1>
-        <span>11 minutes · Uses your camera</span>
+        <span>11 minutes · Camera optional</span>
       </div>
       <SafetyNote className="instructions-safety" />
       <ol className="instructions-list" role="list">

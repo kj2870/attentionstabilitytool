@@ -44,9 +44,9 @@ export default function PrivacyPage() {
       <section className="privacy-section">
         <h2>Camera</h2>
         <p>
-          Before each sit, Drishti uses your camera to check that you are in
-          view. During the sit it measures your gaze. Both happen in the
-          browser, and video stays on your device. Measurements from a regular sit can be
+          The camera is optional. If you turn it on, Drishti checks that you are
+          in view before the sit and measures your gaze during it. Both happen
+          in the browser, and video stays on your device. Measurements from a regular sit can be
           saved to your account.
         </p>
       </section>
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
         <h2>Where your data is stored</h2>
         <p>
           Vercel hosts the site, and Supabase stores your account and synced
-          history. Google serves the site’s fonts. When the camera is on,
+          history. Google serves the site’s fonts. If you enable the camera,
           Google and jsDelivr serve the tracking files. Drishti does not sell
           your data or send usage analytics or crash reports.
         </p>
