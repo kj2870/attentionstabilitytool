@@ -613,3 +613,5 @@ button.button-outline:not(:disabled):active {
 
 /* The flame's glow is wider than a phone; don't let it make the page slide. */
 #root { overflow-x: clip; }
+
+.reading-page .about-quotes { margin-top: 2.5rem; font-size: 16px; color: #c9bba7; }
