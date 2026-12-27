@@ -1,9 +1,10 @@
 .record-landscape { position: fixed; inset: 0; background: #171109; color: #f1e4d0; font: 400 18px/1.4 "Mukta", sans-serif; }
-.record-panorama { display: grid; grid-template-columns: 1fr min(100%, 160dvh) 1fr; height: 100%; }
+.record-panorama { display: grid; grid-template: 100% / 1fr min(100%, 160dvh) 1fr; height: 100%; }
 .record-edge { width: 100%; height: 100%; min-width: 0; overflow: hidden; grid-row: 1; }
 .record-edge.left { grid-column: 1; }
 .record-edge.right { grid-column: 3; }
 .record-landscape__art { grid-column: 2; grid-row: 1; width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; }
+.record-panorama picture { display: contents; }
 .record-landscape::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #100c08a8, transparent 16%, transparent 80%, #100c08ae); }
 .record-landscape__footer { position: absolute; z-index: 1; bottom: clamp(14px, 3vh, 30px); left: 50%; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .record-landscape h1, .record-drawer h2, .record-drawer h3, .record-unavailable h1 { font-family: "Crimson Text", Georgia, serif; font-weight: 400; margin: 0; }
@@ -35,3 +36,7 @@
 .record-history p { color: #cbbba7; margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .record-unavailable { text-align: center; padding: 4rem 1rem; }
 .record-history span + .record-blinks { margin-inline-start: .7rem; }
+@media (max-aspect-ratio: 3/4) {
+  .record-landscape__art { object-fit: cover; }
+  .record-landscape::after { background: linear-gradient(180deg, #100c08a8, transparent 14%, transparent 66%, #120d08 84%); }
+}

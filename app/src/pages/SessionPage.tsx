@@ -464,7 +464,8 @@ function ClosingScreen({ allowNote, saved, onDone }: {
   saved: boolean;
   onDone: (note: string) => void;
 }) {
-  const [quote] = useState(() => getQuoteForDay(Math.max(1, getMandalaDay(loadHistory()))));
+  const [day] = useState(() => getMandalaDay(loadHistory()));
+  const [quote] = useState(() => getQuoteForDay(Math.max(1, day)));
   const [note, setNote] = useState("");
   return (
     <section className="session-closing" aria-label="Session complete">
@@ -472,6 +473,7 @@ function ClosingScreen({ allowNote, saved, onDone }: {
         <blockquote>{quote.text}</blockquote>
         <figcaption>{quote.source}</figcaption>
       </figure>
+      {allowNote && day > 0 && <p className="session-closing__day">Day {day} of 48</p>}
       {allowNote && (
         <details className="session-closing__note">
           <summary>Add a note</summary>
@@ -667,8 +669,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   // The flame arrives INTO darkness instead of appearing after darkness.
   const isLastBreathClosing =
     currentPhase?.id === "breath-10-out" && phaseSecondsLeft <= 3;
-  const wantsBlackBackdrop =
-    showDiya || isEyesClosedPhase || isLastBreathClosing || isIntegratePhase;
+  const wantsBlackBackdrop = !showSummary && (
+    showDiya || isEyesClosedPhase || isLastBreathClosing || isIntegratePhase);
 
   // Stops all media tracks safely when camera is disconnected/unmounted.
   const stopCameraStream = (stream: MediaStream | null) => {
@@ -1619,18 +1621,17 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     background: "transparent",
                     border: "none",
                     padding: "4px 8px",
-                    color: "rgba(217, 203, 184, 0.38)",
-                    fontSize: "11px",
-                    letterSpacing: "0.14em",
+                    color: "rgba(217, 203, 184, 0.72)",
+                    fontSize: "14px",
                     textTransform: "lowercase",
                     fontFamily: "inherit",
                     cursor: "pointer",
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.color = "rgba(217, 203, 184, 0.68)";
+                    e.currentTarget.style.color = "rgba(245, 233, 218, 0.95)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.color = "rgba(217, 203, 184, 0.38)";
+                    e.currentTarget.style.color = "rgba(217, 203, 184, 0.72)";
                   }}
                 >
                   end early

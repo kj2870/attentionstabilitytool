@@ -86,7 +86,10 @@ export default function GazeFlame({
       playsInline
       style={{
         width: "min(clamp(240px, 38vw, 360px), 54dvh)",
-        filter: "brightness(0.88) contrast(1.6)",
+        filter: "brightness(0.95) contrast(1.28)",
+        // Adds its light to the glow behind it. Without this the video's own
+        // dark area covers the glow and shows as a black square.
+        mixBlendMode: "screen",
         pointerEvents: "none",
         display: "block",
         // Edge feathering. The video's compressed near-black

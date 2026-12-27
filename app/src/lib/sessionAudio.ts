@@ -26,6 +26,10 @@ export class SessionAudioController {
   private activeBellFade: number | null = null;
   private activeBed: "intro" | "fire" | null = null;
   private fadeIntervals = new Map<HTMLAudioElement, number>();
+  // The gong is decoded once and played from memory. An <audio> element left idle
+  // for ten minutes can be put to sleep by a phone and miss the closing gong.
+  private gong: AudioBuffer | null = null;
+  private gongEndsAt = 0;
   private gains = new Map<HTMLAudioElement, GainNode>();
   private levels = new Map<HTMLAudioElement, number>();
 
@@ -97,6 +101,7 @@ export class SessionAudioController {
     } catch (error) {
       console.error("Web Audio unavailable; using plain playback:", error);
     }
+    void this.loadGong();
     // Starting each element once within the tap allows it to be started again
     // later. Beds are at zero here, so nothing is heard.
     for (const audio of [this.introBed, this.fireBed]) {
@@ -106,6 +111,42 @@ export class SessionAudioController {
       }).catch(() => {});
     }
     document.addEventListener("visibilitychange", this.resumeContext);
+  }
+
+  private async loadGong() {
+    if (this.gong || !this.audioContext) return;
+    try {
+      const data = await (await fetch(bell)).arrayBuffer();
+      this.gong = (await this.audioContext?.decodeAudioData(data)) ?? null;
+    } catch {
+      // The <audio> element is still there to fall back on.
+    }
+  }
+
+  /** Plays the gong from memory. False if this browser can't right now. */
+  private async strikeFromMemory(seconds: number) {
+    const context = this.audioContext;
+    if (!context || !this.gong) return false;
+    if (context.state !== "running") {
+      // resume() can hang on some phones, so don't wait on it for long.
+      await Promise.race([
+        context.resume().catch(() => {}),
+        new Promise((done) => window.setTimeout(done, 400)),
+      ]);
+    }
+    if ((context.state as string) !== "running") return false;
+
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = this.gong;
+    gain.gain.setValueAtTime(0.5, now);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
+    source.connect(gain).connect(context.destination);
+    source.start(now);
+    source.stop(now + seconds);
+    this.gongEndsAt = Date.now() + seconds * 1000;
+    return true;
   }
 
   private bedFor(audio: HTMLAudioElement) {
@@ -233,11 +274,13 @@ export class SessionAudioController {
 
   // Gong that opens the session.
   async playStartGong(settings: SessionSettings) {
-    await this.playBellWithFade(settings);
+    await this.playBellWithFade(settings); // starting the element here also unlocks it
   }
 
   // Gong that closes the session.
   async playEndGong(settings: SessionSettings) {
+    if (!settings.soundEnabled) return;
+    if (await this.strikeFromMemory(9)) return;
     await this.playBellWithFade(settings);
   }
 
@@ -378,7 +421,11 @@ export class SessionAudioController {
       phase.visualMode === "gaze" || phase.visualMode === "eyesClosed";
 
     if (phase.visualMode === "integrate") {
-      this.fadeOutAmbient(2400);
+      // Silent, but still playing: a page with no sound at all for a minute is
+      // one a phone may put to sleep, and the closing gong with it.
+      if (this.fireBed) this.fade(this.fireBed, 0, 2400);
+      if (this.fireBed?.paused) void this.fireBed.play().catch(() => {});
+      if (this.introBed && !this.introBed.paused) this.fade(this.introBed, 0, 2400, true);
     } else if (isFirePhase) {
       void this.startFireBed(settings);
     } else {
@@ -421,6 +468,11 @@ export class SessionAudioController {
     this.audioContext = null;
     this.gains.clear();
     this.levels.clear();
-    if (context && context.state !== "closed") await context.close();
+    this.gong = null;
+    if (!context || context.state === "closed") return;
+    // Leaving while the closing gong rings shouldn't cut it off.
+    const ringing = this.gongEndsAt - Date.now();
+    if (ringing > 0) window.setTimeout(() => void context.close(), ringing);
+    else await context.close();
   }
 }
