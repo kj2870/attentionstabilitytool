@@ -18,7 +18,7 @@
 .session-closing blockquote { margin: 0; font: 400 clamp(26px, 3vw, 36px)/1.35 "Crimson Text", Georgia, serif; text-wrap: balance; }
 .session-closing figcaption, .session-closing__note { font: 400 18px/1.45 "Mukta", sans-serif; color: #c9bba7; }
 .session-closing__note { width: min(100%, 24rem); }
-.session-closing__note summary { width: fit-content; margin: auto; cursor: pointer; text-underline-offset: 4px; }
+.session-closing__note summary { width: fit-content; margin: auto; padding: 9px 12px; cursor: pointer; text-underline-offset: 4px; }
 .session-closing__note summary:hover { text-decoration: underline; }
 .session-closing__note summary:focus-visible, .session-closing__note textarea:focus-visible { outline: 2px solid #edc386; outline-offset: 4px; }
 .session-closing__note textarea { display: block; box-sizing: border-box; width: 100%; margin: 12px 0 6px; padding: 10px 12px; resize: vertical; color: #efe4d3; background: #17130f; border: 1px solid #776957; border-radius: 4px; font: inherit; }
@@ -29,7 +29,7 @@
 .session-start--flame .button-outline { order: -1; }
 .session-start--flame small { order: -2; color: #c9bba7; }
 .session-safety { max-width: 40ch; margin: 0; font-size: 14px; line-height: 1.45; text-align: center; text-wrap: balance; color: #a99b87; }
-.session-setup-link { background: none; border: 0; padding: 4px 8px; font-size: 15px; color: #a99b87; cursor: pointer; text-underline-offset: 4px; }
+.session-setup-link { background: none; border: 0; min-height: 44px; padding: 4px 12px; font-size: 15px; color: #a99b87; cursor: pointer; text-underline-offset: 4px; }
 .session-setup-link:hover { color: #e4d7c5; text-decoration: underline; }
 .session-setup-link:focus-visible { outline: 2px solid #edc386; outline-offset: 2px; border-radius: 4px; }
 
@@ -45,8 +45,19 @@
 .session-mirror--debug .session-mirror__glass { border-radius: 14px; aspect-ratio: 4 / 3; }
 @media (prefers-reduced-motion: reduce) { .session-mirror, .session-mirror__glass { transition: none; } }
 
-/* On narrow screens the progress line runs under pause; sit above it. */
-@media (max-width: 1000px) and (min-height: 600px) { .session-controls { bottom: calc(108px + env(safe-area-inset-bottom)) !important; } }
+/* Phones and tablets: the progress line sits at the foot of the screen, with
+   pause and end early always above it. */
+@media (max-width: 1000px) {
+  .session-progress { position: fixed; z-index: 44; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); width: calc(100% - 40px) !important; transform: translateX(-50%); }
+  .session-controls { bottom: calc(42px + env(safe-area-inset-bottom)) !important; }
+}
+
+/* Short phones: keep Begin on screen. */
+@media (max-height: 620px) {
+  .session-words { min-height: 84px !important; }
+  .session-visual { min-height: 200px !important; }
+  .session-start { gap: 12px; }
+}
 
 /* A phone on its side: fit the words, the flame and Begin without scrolling.
    Overrides the sizes set inline in SessionPage. */
@@ -57,6 +68,5 @@
   .session-mirror--position { width: 38dvh; }
   .session-start:not(.session-start--flame) { flex-flow: row wrap; justify-content: center; align-items: flex-start; gap: 6px 24px; }
   .session-safety { flex-basis: 100%; max-width: none; font-size: 13px; }
-  .session-controls { bottom: calc(52px + env(safe-area-inset-bottom)) !important; }
   .session-start--flame { left: auto; right: calc(24px + env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); }
 }

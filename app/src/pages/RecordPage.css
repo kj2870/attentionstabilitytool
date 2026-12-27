@@ -21,8 +21,8 @@
 .record-drawer h2 { font-size: 36px; }
 .record-drawer h3 { font-size: 25px; }
 .record-drawer h4 { margin: 1rem 0 .25rem; font-size: 18px; font-weight: 400; }
-.record-drawer section, .record-more { margin-top: 24px; border-top: 1px solid #574835; padding-top: 20px; }
-.record-drawer summary { cursor: pointer; }
+.record-drawer section, .record-more { margin-top: 20px; border-top: 1px solid #574835; padding-top: 20px; }
+.record-drawer summary { cursor: pointer; padding: 9px 0; }
 .record-totals { display: flex; gap: 22px; align-items: baseline; margin: 8px 0; }
 .record-totals strong { font-family: "Crimson Text", Georgia, serif; font-size: 30px; font-weight: 400; }
 .record-days { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; height: 42px; padding: 0; margin: 14px 0 3px; list-style: none; }

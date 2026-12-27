@@ -1621,7 +1621,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                   style={{
                     background: "transparent",
                     border: "none",
-                    padding: "4px 8px",
+                    minHeight: "44px",
+                    padding: "4px 12px",
                     color: "rgba(217, 203, 184, 0.72)",
                     fontSize: "14px",
                     textTransform: "lowercase",
@@ -1658,7 +1659,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
               >
                 <div
                   style={{
-                    fontSize: "12px",
+                    fontSize: "15px",
                     letterSpacing: "0.4em",
                     paddingLeft: "0.4em",
                     textTransform: "uppercase",
@@ -2117,11 +2118,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
             </div>
 
             <div
+              className={isDebugMode ? undefined : "session-progress"}
               style={{
                 width: "100%",
                 maxWidth: "760px",
                 paddingTop: "10px",
-                visibility: aligning ? "hidden" : undefined,
+                visibility: isRunning || isDebugMode ? undefined : "hidden",
               }}
             >
               <div

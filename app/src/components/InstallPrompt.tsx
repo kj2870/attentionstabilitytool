@@ -66,9 +66,12 @@ export default function InstallPrompt() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
-  // On the session page it would cover Begin.
+  // Never cover the button a screen is for: sign in, Begin or View progress.
+  // Home has room for both only on taller phones.
   const { pathname } = useLocation();
-  if (!visible || pathname === "/session") return null;
+  const roomy = window.innerHeight >= 740;
+  const allowed = ["/instructions", "/about", "/privacy"].includes(pathname) || (pathname === "/" && roomy);
+  if (!visible || !allowed) return null;
 
   const dismiss = () => {
     setVisible(false);
@@ -135,7 +138,7 @@ export default function InstallPrompt() {
             border: "none",
             color: "rgba(245, 233, 218, 0.5)",
             fontSize: "13px",
-            padding: "8px 12px",
+            padding: "12px 14px",
             cursor: "pointer",
           }}
         >
@@ -148,7 +151,7 @@ export default function InstallPrompt() {
               background: "rgba(255, 179, 71, 0.9)",
               color: "#1a1209",
               border: "none",
-              padding: "8px 16px",
+              padding: "12px 18px",
               borderRadius: "999px",
               fontSize: "13px",
               fontWeight: 500,

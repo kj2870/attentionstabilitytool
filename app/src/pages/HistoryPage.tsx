@@ -23,7 +23,7 @@ function formatTime(iso: string): string {
 // Shared chart bits
 // ---------------------------------------------------------------------------
 const AXIS_LABEL: React.CSSProperties = {
-  fontSize: "11px",
+  fontSize: "14px",
   fontFamily: '"Mukta", "DM Sans", sans-serif',
   fontWeight: 300,
   letterSpacing: "0.04em",
@@ -34,7 +34,7 @@ function EmptyChartNote({ text }: { text: string }) {
   return (
     <div
       style={{
-        fontSize: "12px",
+        fontSize: "14px",
         fontFamily: '"Mukta", "DM Sans", sans-serif',
         fontWeight: 300,
         color: "rgba(245, 233, 218, 0.7)",
