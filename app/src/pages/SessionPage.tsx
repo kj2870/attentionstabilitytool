@@ -9,9 +9,11 @@ import BodyGuideOverlay from "../components/BodyGuideOverlay";
 import BreathGuide from "../components/BreathGuide";
 import SettleHalo from "../components/SettleHalo";
 import BrushstrokeEyes from "../components/BrushstrokeEyes";
+import GazeFlame from "../components/GazeFlame";
 import type { TrackingMetrics } from "../lib/trackingEngine";
 import {
   createSessionScript,
+  getFlameRound,
   getScriptTotalDuration,
   type BodyRegion,
   type SessionPhase,
@@ -682,6 +684,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const isIntegratePhase = currentPhase?.visualMode === "integrate";
   const calibratingTrial = !!trial && !isRunning && !sessionComplete;
   const showDiya = isGazePhase || calibratingTrial;
+  const flameRound = getFlameRound(currentPhase, phaseSecondsLeft);
   const roundId = isRunning && isGazePhase ? currentPhase.id : "";
   useLayoutEffect(() => {
     liveContext.current = { trial, isRunning, sessionComplete, mode: currentPhase?.visualMode ?? "" };
@@ -2111,9 +2114,9 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                   {/* Single opacity transition, no nested FadeWrapper — otherwise
                       the wrapper's own opacity animation multiplies with this
                       one on breath→gaze and gaze→integrate, making the bloom
-                      arrive muddier than a linear fade. Video stays mounted
-                      through the full gaze/eyes-closed sequence so the flame
-                      plays continuously across rounds. */}
+                      arrive muddier than a linear fade. The video element stays
+                      mounted throughout; GazeFlame swaps to the next round's
+                      footage in the dark of the eyes-closed hold. */}
                   <div
                     style={{
                       ...ABSOLUTE_CENTER_LAYER,
@@ -2160,32 +2163,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                           }}
                         />
                       </div>
-                      <video
-                        src="/diya-session.mp4"
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        style={{
-                          width: "clamp(240px, 38vw, 360px)",
-                          filter: "brightness(0.88) contrast(1.6)",
-                          pointerEvents: "none",
-                          display: "block",
-                          // Edge feathering. The video's compressed near-black
-                          // isn't pure #000, so an unmasked frame reads as a
-                          // faint square against the backdrop. A single radial
-                          // mask can't hug a rectangle (the mid-edges always
-                          // leak), so instead: two axis-aligned linear fades
-                          // INTERSECTED — each frame edge dissolves along its
-                          // own axis and the corners get a natural double-fade.
-                          // The diya sits inside the fully-opaque middle band.
-                          WebkitMaskImage:
-                            "linear-gradient(to right, transparent 0%, black 18%, black 82%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)",
-                          maskImage:
-                            "linear-gradient(to right, transparent 0%, black 18%, black 82%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%)",
-                          WebkitMaskComposite: "source-in",
-                          maskComposite: "intersect",
-                        }}
+                      <GazeFlame
+                        round={flameRound}
+                        active={showDiya}
+                        paused={isPaused || (!isRunning && !calibratingTrial)}
+                        elapsedSec={(currentPhase?.durationSec ?? 0) - phaseSecondsLeft}
+                        loop={calibratingTrial}
                       />
                     </div>
                   </div>

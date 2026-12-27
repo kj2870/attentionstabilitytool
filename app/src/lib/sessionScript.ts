@@ -127,3 +127,23 @@ export function createSessionScript(): SessionPhase[] {
 export function getScriptTotalDuration(script: SessionPhase[]) {
   return script.reduce((sum, phase) => sum + phase.durationSec, 0);
 }
+
+// The diya takes 2.4s to fade out after a round; swap footage only after that.
+const FLAME_FADE_OUT_SEC = 4;
+
+/**
+ * Which gaze round's flame footage should be loaded (1-based). During an
+ * eyes-closed hold this moves on to the next round once the diya is dark, which
+ * leaves the rest of the hold for it to load.
+ */
+export function getFlameRound(
+  phase: SessionPhase | undefined,
+  phaseSecondsLeft: number,
+): number {
+  if (phase?.visualMode === "integrate") return 5;
+  if (phase?.visualMode !== "gaze" && phase?.visualMode !== "eyesClosed") return 1;
+
+  const round = Number(phase.id.split("-").pop());
+  const fadedOut = phase.durationSec - phaseSecondsLeft >= FLAME_FADE_OUT_SEC;
+  return phase.visualMode === "eyesClosed" && fadedOut ? round + 1 : round;
+}
