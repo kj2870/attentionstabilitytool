@@ -573,6 +573,8 @@ button.button-outline:not(:disabled):active {
   font-size: 16px;
   color: #c6b9a6;
 }
+.reading-page .instructions-safety { margin: 1.25rem 0 1.75rem; color: #c9bba7; }
+
 .instructions-list {
   margin: 0;
   padding: 0;
