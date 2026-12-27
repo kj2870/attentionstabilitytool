@@ -3,6 +3,9 @@ import { useNavigate } from "react-router-dom";
 import SessionGazeReadout from "../components/SessionGazeReadout";
 import { SessionGazeTrial } from "../lib/sessionGazeTrial";
 import { measurement } from "../lib/gazeMeasurement";
+import { GazeRecorder, HEAD_TOLERANCE, IRIS_TOLERANCE, type GazeSummary } from "../lib/gazeRecorder";
+import { EyelidState } from "../lib/eyelids";
+import { framingHint, SteadyHint } from "../lib/framing";
 import "./SessionRoom.css";
 import MeditationBackground from "../components/MeditationBackground";
 import BodyGuideOverlay from "../components/BodyGuideOverlay";
@@ -10,7 +13,6 @@ import BreathGuide from "../components/BreathGuide";
 import SettleHalo from "../components/SettleHalo";
 import BrushstrokeEyes from "../components/BrushstrokeEyes";
 import GazeFlame from "../components/GazeFlame";
-import type { TrackingMetrics } from "../lib/trackingEngine";
 import {
   createSessionScript,
   getFlameRound,
@@ -69,6 +71,8 @@ function standardDeviation(values: number[]) {
   const variance = avg(values.map((value) => (value - mean) ** 2));
   return Math.sqrt(variance);
 }
+
+const MIN_SAVED_SECONDS = 60;
 
 // Shared style: stack a visual layer absolutely at the center of its parent so
 // cross-fading siblings never push each other off-axis.
@@ -181,8 +185,13 @@ function useCrossFadeText(text: string, halfDurationMs = 450) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (text === displayed) return;
+    // Cancel first: if the text changes and changes back mid-fade, the pending
+    // swap would otherwise land later and leave the wrong words on screen.
     if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (text === displayed) {
+      setOpacity(1);
+      return;
+    }
     // Deliberate animation driver: fade out now, swap text at the midpoint.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpacity(0);
@@ -507,6 +516,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const longClosureTimesRef = useRef<number[]>([]);
   const closureSampleStatesRef = useRef<boolean[]>([]);
 
+  const latestSnapshotRef = useRef<{ at: number; snapshot: EyeMetricsSnapshot } | null>(null);
+  const lastSnapshotStateAtRef = useRef(0);
   const [signalQuality, setSignalQuality] = useState<SignalQuality>("poor");
   const lastFaceSeenAtRef = useRef<number>(0);
   const lastValidEyeAtRef = useRef<number>(0);
@@ -515,74 +526,28 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const [panelsOpen, setPanelsOpen] = useState<PanelState>({
     graphs: false,
   });
-  // --- Phase 1 gaze tracking infrastructure ---
-  // Iris position samples collected during settle phase, used to compute baseline.
-  const settleIrisSamplesRef = useRef<{ x: number; y: number }[]>([]);
-  // Calibrated baseline iris position (median of settle samples). Null until computed.
-  const irisBaselineRef = useRef<{ x: number; y: number } | null>(null);
-  // Head pose samples collected during settle phase.
-  const settleHeadSamplesRef = useRef<{ yaw: number; pitch: number; roll: number }[]>([]);
-  // Calibrated baseline head pose.
-  const headBaselineRef = useRef<{ yaw: number; pitch: number; roll: number } | null>(null);
-  // Whether a blink occurred during the current 1-second tick window.
-  const blinkInCurrentSecondRef = useRef(false);
-  // Current unbroken held-gaze streak in seconds.
-  const currentGazeStreakRef = useRef(0);
-  // Longest unbroken gaze across the whole session in seconds.
-  const longestGazeRef = useRef(0);
-  // Total stillness seconds across the session.
-  const totalStillnessRef = useRef(0);
-  // Per-second 0/1 stability samples captured during gaze phases only.
-  // Used to draw the within-session steadiness arc in History.
-  const gazeSamplesRef = useRef<number[]>([]);
-  // Count of seconds in gaze phases that contained a blink.
-  const blinksDuringGazeRef = useRef(0);
-  // Count of total seconds spent in gaze phases.
-  const gazeSecondsRef = useRef(0);
-  // For UI: expose current values to debug panel without forcing re-renders elsewhere.
-  const [debugGazeStreak, setDebugGazeStreak] = useState(0);
-  const [debugLongestGaze, setDebugLongestGaze] = useState(0);
-  const [debugTotalStillness, setDebugTotalStillness] = useState(0);
-  const [debugIrisBaselineSet, setDebugIrisBaselineSet] = useState(false);
-  // Live iris position vs baseline — surfaced in debug panel to diagnose drift.
-  const [debugIrisDrift, setDebugIrisDrift] = useState<{ dx: number; dy: number } | null>(null);
-  const [debugIrisOk, setDebugIrisOk] = useState(true);
-  // Live head pose vs baseline.
-  const [debugHeadDrift, setDebugHeadDrift] = useState<{ dyaw: number; dpitch: number; droll: number } | null>(null);
-  const [debugHeadOk, setDebugHeadOk] = useState(true);
+  // Records and scores gaze for an ordinary sit. The optional Gaze test swaps
+  // in its own recorder (see `trial` below).
+  const [recorder] = useState(() => new GazeRecorder());
+  const [gazeReady, setGazeReady] = useState(false);
+  const eyelidsRef = useRef(new EyelidState());
+  // Debug panel only.
+  const [debugGaze, setDebugGaze] = useState<{
+    summary: GazeSummary | null;
+    drift: ReturnType<GazeRecorder["drift"]>;
+  }>({ summary: null, drift: null });
 
-  // Iris tolerance for "looking at diya" (fraction of normalised eye width).
-  // Tightened from 0.12 → 0.08 so peripheral glances actually fail the check.
-  // NOTE: this still won't catch head rotation — that requires head pose tracking
-  // (planned for next phase). For now, assumes user keeps head still.
-  const IRIS_TOLERANCE = 0.08;
-  // Latest iris position from the most recent landmark frame (null if unavailable).
-  const latestIrisRef = useRef<{ x: number; y: number } | null>(null);
-  // Latest EAR (eye openness) from the most recent landmark frame.
-  const latestEAROpenRef = useRef(0);
-  // Latest head pose from the most recent landmark frame.
-  const latestHeadRef = useRef<{ yaw: number; pitch: number; roll: number } | null>(null);
-  // Head pose tolerance in radians (~8.6° per axis). Covers small natural settling
-  // but catches actual head rotation to look at a screen corner.
-  const HEAD_TOLERANCE_RAD = 0.15;
-
-  // --- Pre-session baseline calibration ---
-  // Samples collected while camera is on but session hasn't started yet.
-  // Separate from settle samples so we can lock in baseline BEFORE the session.
-  const preSessionIrisSamplesRef = useRef<{ x: number; y: number }[]>([]);
-  const preSessionHeadSamplesRef = useRef<{ yaw: number; pitch: number; roll: number }[]>([]);
-  // Status of the pre-session calibration shown to the user.
-  // 'idle' = waiting for camera, 'calibrating' = collecting samples, 'ready' = baseline locked.
-  const [baselineStatus, setBaselineStatus] = useState<"idle" | "calibrating" | "ready">("idle");
-  // How many usable frames we've collected. Used for the progress display.
-  // Setter is still used by the calibration loop; we no longer surface the
-  // raw percentage in the UI (replaced by a quiet two-state status line).
-  const [, setBaselineProgress] = useState(0);
-  // Threshold for "good enough" baseline — about 3 seconds at 30fps.
-  const BASELINE_REQUIRED_FRAMES = 90;
-  // Mirrors signalQuality state in a ref so the held-gaze tick can read it
-  // without needing to be in the effect's dependency array.
-  const signalQualityRef = useRef<SignalQuality>("poor");
+  // --- Camera setup before the sit ---
+  // "position": a mirror view with one hint at a time.
+  // "flame": mirror gone, flame up, resting gaze is measured.
+  // The two never overlap: people look at themselves when they can see
+  // themselves, which would teach the tracker the wrong place.
+  const [setupStep, setSetupStep] = useState<"position" | "flame">("position");
+  const [setupHint, setSetupHint] = useState<string | null>("Getting the camera ready…");
+  const [setupSlow, setSetupSlow] = useState(false);
+  // Set once the flame has finished fading in; frames before that don't count.
+  const flameShownAtRef = useRef(Infinity);
+  const startingRef = useRef(false);
 
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -607,17 +572,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   // The record auto-saved at completion. Also acts as a once-guard so the
   // completion effect can't double-save (React StrictMode re-runs effects).
   const completedRecordRef = useRef<SessionRecord | null>(null);
-  // Keeps the laptop display awake for the duration of the session.
-  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const [settings] = useState<SessionSettings>(defaultSessionSettings);
 
-  const [metrics, setMetrics] = useState<TrackingMetrics>({
-    attentionScore: 84,
-    blinkCount: 0,
-    drift: 1.1,
-    recoveryTime: 0.9,
-    isDrifting: false,
-  });
   const [attentionScore, setAttentionScore] = useState(84);
   const [avgDrift, setAvgDrift] = useState(1.1);
   const [avgRecovery, setAvgRecovery] = useState(0.9);
@@ -625,13 +581,6 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   useEffect(() => {
     lastValidAttentionScoreRef.current = attentionScore;
   }, [attentionScore]);
-
-  // Keep signalQualityRef in sync so the held-gaze tick can read it
-  // without subscribing to state.
-  useEffect(() => {
-    signalQualityRef.current = signalQuality;
-  }, [signalQuality]);
-
 
   const isDebugMode = useMemo(
     () => new URLSearchParams(window.location.search).get("debug") === "true",
@@ -641,14 +590,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const [trial, setTrial] = useState<SessionGazeTrial | null>(null);
   const [trialReady, setTrialReady] = useState(false);
   const [seekVersion, setSeekVersion] = useState(0);
-  const liveContext = useRef({ trial, isRunning, sessionComplete, mode: "" });
+  const liveContext = useRef({ trial, isRunning, sessionComplete });
 
   const scrubToElapsed = useCallback(
     (targetElapsed: number) => {
-      if (trial) {
-        trial.seek();
-        setSeekVersion(n => n + 1);
-      }
+      (trial ?? recorder).seek();
+      setSeekVersion(n => n + 1);
       let acc = 0;
       for (let i = 0; i < script.length; i++) {
         const phase = script[i];
@@ -660,7 +607,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
         acc += phase.durationSec;
       }
     },
-    [script, trial]
+    [script, trial, recorder]
   );
 
   const currentPhase: SessionPhase | undefined = script[phaseIndex];
@@ -682,20 +629,37 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   const isBreathPhase = currentPhase?.visualMode === "breath";
   const isEyesClosedPhase = currentPhase?.visualMode === "eyesClosed";
   const isIntegratePhase = currentPhase?.visualMode === "integrate";
-  const calibratingTrial = !!trial && !isRunning && !sessionComplete;
-  const showDiya = isGazePhase || calibratingTrial;
+  const activeRecorder = trial ?? recorder;
+  const trackerFailed = eyeStatus === "error";
+  const inSetup = !!cameraStream && !isRunning && !sessionComplete && !trackerFailed;
+  const positioning = inSetup && setupStep === "position";
+  const aligning = inSetup && setupStep === "flame";
+  const setupReady = trial ? trialReady : gazeReady;
+  const showDiya = (isRunning && isGazePhase) || aligning;
   const flameRound = getFlameRound(currentPhase, phaseSecondsLeft);
   const roundId = isRunning && isGazePhase ? currentPhase.id : "";
   useLayoutEffect(() => {
-    liveContext.current = { trial, isRunning, sessionComplete, mode: currentPhase?.visualMode ?? "" };
-  }, [trial, isRunning, sessionComplete, currentPhase]);
+    liveContext.current = { trial, isRunning, sessionComplete };
+  }, [trial, isRunning, sessionComplete]);
   useLayoutEffect(() => {
-    if (!trial) return;
-    const sync = () => trial.setRound(roundId, !isPaused && !document.hidden, performance.now());
+    // The Gaze test stops its clock while the tab is hidden. In a normal sit,
+    // looking at another tab is simply time not spent with the flame.
+    const sync = () => activeRecorder.setRound(
+      roundId, !!cameraStream && !isPaused && !(trial && document.hidden), performance.now());
     sync();
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
-  }, [trial, roundId, isPaused, seekVersion]);
+  }, [activeRecorder, trial, roundId, isPaused, seekVersion, cameraStream]);
+
+  // Opens the measuring window once the flame has fully faded in (2.4s).
+  useEffect(() => {
+    flameShownAtRef.current = aligning ? performance.now() + 2600 : Infinity;
+    setSetupSlow(false);
+    if (!aligning || setupReady) return;
+    const id = window.setTimeout(() => setSetupSlow(true), 14_000);
+    return () => window.clearTimeout(id);
+  }, [aligning, setupReady]);
+
   // Start pre-darkening only in the last 3s of the final exhale so the
   // backdrop's 2.4s fade completes as the diya begins its own 2.4s bloom-in.
   // The flame arrives INTO darkness instead of appearing after darkness.
@@ -739,14 +703,13 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     setSignalQuality("poor");
     lastEyeTrendSampleAtRef.current = 0;
     lastDerivedTrendSampleAtRef.current = 0;
-    // Reset pre-session baseline calibration — camera off means we need to recalibrate.
-    preSessionIrisSamplesRef.current = [];
-    preSessionHeadSamplesRef.current = [];
-    irisBaselineRef.current = null;
-    headBaselineRef.current = null;
-    setBaselineStatus("idle");
-    setBaselineProgress(0);
-    setDebugIrisBaselineSet(false);
+    // Camera off means the resting gaze has to be measured again, unless a sit
+    // is under way and its rounds still need it for scoring.
+    if (!liveContext.current.isRunning) recorder.recalibrate();
+    eyelidsRef.current.reset();
+    setGazeReady(false);
+    setSetupStep("position");
+    setSetupHint("Getting the camera ready…");
   };
 
   // Requests webcam access and stores stream state for preview/detection loops.
@@ -769,6 +732,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
         },
         audio: false,
       });
@@ -777,6 +742,12 @@ export default function SessionPage({ accountId }: { accountId: string }) {
         stopCameraStream(stream);
         return;
       }
+      // Unplugged or taken by another app: say so instead of measuring nothing.
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (request !== cameraRequest.current) return;
+        disableCamera();
+        setCameraError("Camera disconnected.");
+      });
       setCameraStream(stream);
       setCameraState("granted");
     } catch (error) {
@@ -831,8 +802,6 @@ export default function SessionPage({ accountId }: { accountId: string }) {
         blinkEventTimesRef.current = [...blinkEventTimesRef.current, now].slice(-24);
         closureDurationsRef.current = [...closureDurationsRef.current, closedDuration].slice(-24);
         setBlinkCountLive((count) => count + 1);
-        // Mark this 1-second tick as containing a blink — used by held-gaze logic.
-        blinkInCurrentSecondRef.current = true;
         return;
       }
 
@@ -887,14 +856,11 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     if (!sessionComplete) return;
     if (completedRecordRef.current) return; // once-guard (StrictMode re-runs)
 
+    const gaze = trial ? null : recorder.summary(performance.now());
     disableCamera();
 
-    if (wakeLockRef.current) {
-      void wakeLockRef.current.release().catch(() => {});
-      wakeLockRef.current = null;
-    }
-
-    if (trial) return;
+    // A sit stopped within its first minute is a false start, not practice.
+    if (trial || elapsedAtEndRef.current < MIN_SAVED_SECONDS) return;
     const history = loadHistory();
     const record: SessionRecord = {
       id: crypto.randomUUID(),
@@ -902,19 +868,17 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       // True elapsed time — partial when the session was ended early.
       durationMin: Number((elapsedAtEndRef.current / 60).toFixed(1)),
       feeling: "",
-      blinkCount: metrics.blinkCount,
-      avgDrift,
-      avgRecovery,
-      longestGazeSec: longestGazeRef.current,
-      totalStillnessSec: totalStillnessRef.current,
-      blinkRateDuringGaze:
-        gazeSecondsRef.current > 0
-          ? Number(
-              ((blinksDuringGazeRef.current / gazeSecondsRef.current) * 60).toFixed(1)
-            )
-          : undefined,
-      gazeStabilitySamples:
-        gazeSamplesRef.current.length > 0 ? [...gazeSamplesRef.current] : undefined,
+      // Left out, not zero, when there was no camera or it couldn't see enough:
+      // "not measured" must never look like "not steady".
+      ...(gaze && {
+        blinkCount: gaze.blinks,
+        avgDrift,
+        avgRecovery,
+        longestGazeSec: gaze.longest,
+        totalStillnessSec: gaze.total,
+        blinkRateDuringGaze: gaze.blinksPerMinute,
+        gazeStabilitySamples: gaze.samples,
+      }),
     };
 
     const unlocked = detectNewlyUnlocked(history, record);
@@ -954,134 +918,45 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     return () => window.clearInterval(interval);
   }, [isRunning, isPaused, phaseIndex, currentPhase, script, totalDuration]);
 
-  // ---------------------------------------------------------------------------
-  // Held-gaze tick — runs every 1s, only during gaze phases.
-  // Determines whether this second qualifies as "held gaze" and updates
-  // the streak / longest / total counters. Hidden from the user; surfaces
-  // only in debug panels and the final session record.
-  // ---------------------------------------------------------------------------
+  // Live numbers for the debug panel. The saved record is scored separately, once,
+  // when the sit ends.
   useEffect(() => {
-    if (!cameraStream || !isRunning || isPaused || !isGazePhase) {
-      // PAUSE the streak when leaving a gaze phase OR when the session is
-      // paused — do NOT reset. Eyes-closed segments and pauses shouldn't
-      // break a streak. Only blinks, iris drift, or face loss during gaze
-      // should. The streak resumes when the next gaze phase starts.
-      blinkInCurrentSecondRef.current = false;
-      return;
-    }
+    if (!isDebugMode || !cameraStream || !isRunning || !isGazePhase) return;
+    const id = window.setInterval(() => setDebugGaze({
+      summary: activeRecorder.summary(performance.now()), drift: activeRecorder.drift(),
+    }), 1000);
+    return () => window.clearInterval(id);
+  }, [isDebugMode, cameraStream, isRunning, isGazePhase, activeRecorder]);
 
-    // Lazy-compute iris baseline on first gaze tick if we never set one.
-    if (!irisBaselineRef.current) {
-      const samples = settleIrisSamplesRef.current;
-      if (samples.length >= 5) {
-        const xs = samples.map((s) => s.x).sort((a, b) => a - b);
-        const ys = samples.map((s) => s.y).sort((a, b) => a - b);
-        const mid = Math.floor(samples.length / 2);
-        irisBaselineRef.current = { x: xs[mid], y: ys[mid] };
-      } else {
-        // Fall back to centred assumption when we have too little baseline data.
-        irisBaselineRef.current = { x: 0.5, y: 0.5 };
+  // Setup hints, one at a time. Moves on by itself once things look good.
+  useEffect(() => {
+    if (!positioning) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 24;
+    const pen = canvas.getContext("2d", { willReadFrequently: true });
+    const steady = new SteadyHint();
+    let goodSince: number | null = null;
+    const id = window.setInterval(() => {
+      const video = sessionVideoRef.current;
+      const seen = latestSnapshotRef.current;
+      if (!video || video.readyState < 2 || !seen) return; // still loading
+      const now = performance.now();
+      let light: number | null = null;
+      if (pen) {
+        pen.drawImage(video, 0, 0, 32, 24);
+        const { data } = pen.getImageData(0, 0, 32, 24);
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+        light = sum / (data.length / 4);
       }
-      setDebugIrisBaselineSet(true);
-    }
-
-    // Lazy-compute head baseline on first gaze tick.
-    if (!headBaselineRef.current) {
-      const samples = settleHeadSamplesRef.current;
-      if (samples.length >= 5) {
-        const yaws = samples.map((s) => s.yaw).sort((a, b) => a - b);
-        const pitches = samples.map((s) => s.pitch).sort((a, b) => a - b);
-        const rolls = samples.map((s) => s.roll).sort((a, b) => a - b);
-        const mid = Math.floor(samples.length / 2);
-        headBaselineRef.current = {
-          yaw: yaws[mid],
-          pitch: pitches[mid],
-          roll: rolls[mid],
-        };
-      } else {
-        // No head pose data captured — fall back to "current position is baseline"
-        // on first valid frame inside the tick below.
-        headBaselineRef.current = null;
-      }
-    }
-
-    const interval = window.setInterval(() => {
-      // Pull current state from refs to avoid stale-closure issues.
-      const facePresent =
-        performance.now() - lastValidEyeAtRef.current < 1500;
-      const eyesOpen = latestEAROpenRef.current > 0.18; // EAR threshold for "open"
-      const noBlinkThisSecond = !blinkInCurrentSecondRef.current;
-      const quality = signalQualityRef.current;
-      const qualityOk = quality !== "poor";
-
-      let irisOk = true; // assume ok if iris unavailable (graceful degradation)
-      const iris = latestIrisRef.current;
-      const baseline = irisBaselineRef.current;
-      if (iris && baseline) {
-        const dx = iris.x - baseline.x;
-        const dy = iris.y - baseline.y;
-        irisOk = Math.abs(dx) <= IRIS_TOLERANCE && Math.abs(dy) <= IRIS_TOLERANCE;
-        setDebugIrisDrift({ dx, dy });
-        setDebugIrisOk(irisOk);
-      } else {
-        setDebugIrisDrift(null);
-        setDebugIrisOk(true);
-      }
-
-      // Head pose check — if user turns head to look at screen corner, this catches it.
-      let headOk = true; // graceful degrade if head pose unavailable
-      const head = latestHeadRef.current;
-      // If we never got a settle baseline (no head pose during settle), lock in
-      // the first valid gaze-phase frame as the baseline so we still get a reference.
-      if (head && !headBaselineRef.current) {
-        headBaselineRef.current = { yaw: head.yaw, pitch: head.pitch, roll: head.roll };
-      }
-      const headBase = headBaselineRef.current;
-      if (head && headBase) {
-        const dyaw = head.yaw - headBase.yaw;
-        const dpitch = head.pitch - headBase.pitch;
-        const droll = head.roll - headBase.roll;
-        headOk =
-          Math.abs(dyaw) <= HEAD_TOLERANCE_RAD &&
-          Math.abs(dpitch) <= HEAD_TOLERANCE_RAD &&
-          Math.abs(droll) <= HEAD_TOLERANCE_RAD;
-        setDebugHeadDrift({ dyaw, dpitch, droll });
-        setDebugHeadOk(headOk);
-      } else {
-        setDebugHeadDrift(null);
-        setDebugHeadOk(true);
-      }
-
-      const heldGaze =
-        facePresent && eyesOpen && noBlinkThisSecond && qualityOk && irisOk && headOk;
-
-      // Capture per-second stability sample for the within-session arc.
-      gazeSamplesRef.current.push(heldGaze ? 1 : 0);
-      gazeSecondsRef.current += 1;
-      if (blinkInCurrentSecondRef.current) {
-        blinksDuringGazeRef.current += 1;
-      }
-
-      if (heldGaze) {
-        currentGazeStreakRef.current += 1;
-        totalStillnessRef.current += 1;
-        if (currentGazeStreakRef.current > longestGazeRef.current) {
-          longestGazeRef.current = currentGazeStreakRef.current;
-        }
-      } else {
-        currentGazeStreakRef.current = 0;
-      }
-
-      setDebugGazeStreak(currentGazeStreakRef.current);
-      setDebugLongestGaze(longestGazeRef.current);
-      setDebugTotalStillness(totalStillnessRef.current);
-
-      // Reset for next tick window.
-      blinkInCurrentSecondRef.current = false;
-    }, 1000);
-
-    return () => window.clearInterval(interval);
-  }, [cameraStream, isRunning, isPaused, isGazePhase]);
+      const hint = steady.next(now, framingHint(now - seen.at < 1000 ? seen.snapshot : null, light));
+      setSetupHint(hint);
+      goodSince = hint === null ? goodSince ?? now : null;
+      if (goodSince !== null && now - goodSince >= 2500) setSetupStep("flame");
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [positioning]);
 
   useEffect(() => {
     attachStreamToVideo(sessionVideoRef.current, cameraStream);
@@ -1159,16 +1034,22 @@ export default function SessionPage({ accountId }: { accountId: string }) {
   useEffect(() => {
     if (!cameraStream) return;
 
-    let frameId = 0;
     let cancelled = false;
 
+    // Only feeds signal quality and debug status, so a few checks a second are
+    // plenty; the landmark loop below does the measuring.
     const tick = () => {
       if (cancelled) return;
 
       const activeVideo = sessionVideoRef.current;
 
       if (activeVideo) {
-        const snapshot = faceDetectorRef.current.detect(activeVideo);
+        let snapshot: FaceDetectionSnapshot | null = null;
+        try {
+          snapshot = faceDetectorRef.current.detect(activeVideo);
+        } catch (error) {
+          console.error("Face detection failed:", error);
+        }
 
         if (snapshot) {
           setFaceSnapshot(snapshot);
@@ -1187,14 +1068,13 @@ export default function SessionPage({ accountId }: { accountId: string }) {
         }
       }
 
-      frameId = window.requestAnimationFrame(tick);
     };
 
-    frameId = window.requestAnimationFrame(tick);
+    const id = window.setInterval(tick, 250);
 
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frameId);
+      window.clearInterval(id);
     };
   }, [cameraStream]);
   // Frame loop for eye landmarks, blink state updates, and eye-trend sampling.
@@ -1206,6 +1086,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
 
     const video = sessionVideoRef.current;
     if (!video) return;
+    let failures = 0;
     const freshCallbacks = typeof video.requestVideoFrameCallback === "function";
     function schedule() {
       frameId = freshCallbacks ? video!.requestVideoFrameCallback(tick) : window.requestAnimationFrame(tick);
@@ -1216,21 +1097,39 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       const activeVideo = sessionVideoRef.current;
 
       if (activeVideo) {
-        const snapshot = faceLandmarkerRef.current.detect(activeVideo);
+        // One bad frame must not end tracking for the rest of the sit.
+        let snapshot: EyeMetricsSnapshot | null = null;
+        try {
+          snapshot = faceLandmarkerRef.current.detect(activeVideo);
+          failures = 0;
+        } catch (error) {
+          if (++failures === 1) console.error("Landmark detection failed:", error);
+          if (failures === 30) setEyeStatus("error");
+        }
 
         const context = liveContext.current;
-        if (context.trial && freshCallbacks && !document.hidden) {
-          const now = performance.now();
+        const now = performance.now();
+        const active = context.trial ?? recorder;
+        if (!context.trial || (freshCallbacks && !document.hidden)) {
           const gaze = measurement(snapshot);
-          if (!context.isRunning && !context.sessionComplete && !context.trial.ready) {
-            context.trial.calibrateFrame(now, gaze);
-            if (context.trial.ready) setTrialReady(true);
-          } else {
-            context.trial.sample(now, gaze);
+          if (context.isRunning) {
+            active.sample(now, gaze);
+          } else if (!context.sessionComplete && !active.ready && now >= flameShownAtRef.current) {
+            active.calibrateFrame(now, gaze);
+            if (active.ready) {
+              if (context.trial) setTrialReady(true);
+              else setGazeReady(true);
+            }
           }
         }
         if (snapshot) {
-          setEyeSnapshot(snapshot);
+          latestSnapshotRef.current = { at: now, snapshot };
+          // Re-rendering the whole page for every camera frame would compete
+          // with the flame for the same thread.
+          if (now - lastSnapshotStateAtRef.current >= 200) {
+            lastSnapshotStateAtRef.current = now;
+            setEyeSnapshot(snapshot);
+          }
 
           const opennessIsValid =
             snapshot.facePresent && isPlausibleEyeOpenness(snapshot.eyeOpenAvg);
@@ -1246,90 +1145,9 @@ export default function SessionPage({ accountId }: { accountId: string }) {
             setEyeStatus("no landmarks");
           } else {
             lastValidEyeAtRef.current = performance.now();
-            processBlinkState(snapshot.eyeState);
+            const eyelids = eyelidsRef.current.next(now, snapshot.earAvg);
+            processBlinkState(eyelids);
 
-            // --- Phase 1 gaze tracking ---
-            // Collect iris + head pose samples during settle phase for baseline calibration.
-            if (context.isRunning && context.mode === "settle") {
-              if (snapshot.irisAvailable) {
-                settleIrisSamplesRef.current.push({
-                  x: snapshot.irisX,
-                  y: snapshot.irisY,
-                });
-                if (settleIrisSamplesRef.current.length > 600) {
-                  settleIrisSamplesRef.current = settleIrisSamplesRef.current.slice(-600);
-                }
-              }
-              if (snapshot.headPoseAvailable) {
-                settleHeadSamplesRef.current.push({
-                  yaw: snapshot.headYaw,
-                  pitch: snapshot.headPitch,
-                  roll: snapshot.headRoll,
-                });
-                if (settleHeadSamplesRef.current.length > 600) {
-                  settleHeadSamplesRef.current = settleHeadSamplesRef.current.slice(-600);
-                }
-              }
-            }
-
-            // Stash latest snapshot for the per-second held-gaze tick.
-            latestIrisRef.current = snapshot.irisAvailable
-              ? { x: snapshot.irisX, y: snapshot.irisY }
-              : null;
-            latestEAROpenRef.current = snapshot.earAvg;
-            latestHeadRef.current = snapshot.headPoseAvailable
-              ? { yaw: snapshot.headYaw, pitch: snapshot.headPitch, roll: snapshot.headRoll }
-              : null;
-
-            // --- Pre-session baseline calibration ---
-            // While camera is on but session hasn't started, accumulate clean
-            // iris + head samples so the user can see a "Ready" indicator
-            // before they click Start Session.
-            if (
-              !context.isRunning &&
-              !irisBaselineRef.current &&
-              snapshot.irisAvailable &&
-              snapshot.headPoseAvailable
-            ) {
-              preSessionIrisSamplesRef.current.push({
-                x: snapshot.irisX,
-                y: snapshot.irisY,
-              });
-              preSessionHeadSamplesRef.current.push({
-                yaw: snapshot.headYaw,
-                pitch: snapshot.headPitch,
-                roll: snapshot.headRoll,
-              });
-
-              const count = preSessionIrisSamplesRef.current.length;
-              setBaselineProgress(Math.min(count, BASELINE_REQUIRED_FRAMES));
-
-              if (count < BASELINE_REQUIRED_FRAMES) {
-                setBaselineStatus("calibrating");
-              } else if (!irisBaselineRef.current) {
-                // Lock in baseline from collected samples (median for robustness).
-                const irisSamples = preSessionIrisSamplesRef.current;
-                const headSamples = preSessionHeadSamplesRef.current;
-
-                const ix = irisSamples.map((s) => s.x).sort((a, b) => a - b);
-                const iy = irisSamples.map((s) => s.y).sort((a, b) => a - b);
-                const hy = headSamples.map((s) => s.yaw).sort((a, b) => a - b);
-                const hp = headSamples.map((s) => s.pitch).sort((a, b) => a - b);
-                const hr = headSamples.map((s) => s.roll).sort((a, b) => a - b);
-                const mid = Math.floor(irisSamples.length / 2);
-
-                irisBaselineRef.current = { x: ix[mid], y: iy[mid] };
-                headBaselineRef.current = {
-                  yaw: hy[mid],
-                  pitch: hp[mid],
-                  roll: hr[mid],
-                };
-                setDebugIrisBaselineSet(true);
-                setBaselineStatus("ready");
-              }
-            }
-
-            const now = performance.now();
             if (now - lastEyeTrendSampleAtRef.current >= 120) {
               lastEyeTrendSampleAtRef.current = now;
 
@@ -1339,7 +1157,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                   return next.slice(-60);
                 });
 
-                const closedNow = snapshot.eyeOpenAvg < 0.0105;
+                const closedNow = eyelids === "closed";
                 closureSampleStatesRef.current = [
                   ...closureSampleStatesRef.current,
                   closedNow,
@@ -1349,7 +1167,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
 
             if (!opennessIsValid) {
               setEyeStatus("signal noisy");
-            } else if (snapshot.blinkLikely) {
+            } else if (eyelids === "closed") {
               setEyeStatus("blink");
             } else {
               setEyeStatus("eyes detected");
@@ -1368,7 +1186,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       if (freshCallbacks) video.cancelVideoFrameCallback(frameId);
       else window.cancelAnimationFrame(frameId);
     };
-  }, [cameraStream]);
+  }, [cameraStream, recorder, processBlinkState]);
 
 
   useEffect(() => {
@@ -1461,60 +1279,46 @@ export default function SessionPage({ accountId }: { accountId: string }) {
     };
   }, []);
 
-  // Release the wake lock if the user navigates away mid-session.
+  // Keeps the display awake while a sit is running. The browser drops the lock
+  // whenever the tab is hidden, so take it again on return.
   useEffect(() => {
-    return () => {
-      if (wakeLockRef.current) {
-        void wakeLockRef.current.release().catch(() => {});
-        wakeLockRef.current = null;
+    if (!isRunning) return;
+    let ended = false;
+    let lock: WakeLockSentinel | null = null;
+    const hold = async () => {
+      if (document.hidden) return;
+      try {
+        const next = (await navigator.wakeLock?.request("screen")) ?? null;
+        if (ended) void next?.release().catch(() => {});
+        else lock = next;
+      } catch {
+        // Unsupported or denied — the sit still works.
       }
     };
-  }, []);
+    void hold();
+    const onVisible = () => void hold();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      ended = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void lock?.release().catch(() => {});
+    };
+  }, [isRunning]);
 
 
   const handleStart = async () => {
-    if (sessionComplete) return;
+    if (sessionComplete || isRunning || startingRef.current) return;
+    startingRef.current = true;
 
     setSaved(false);
     setIsPaused(false);
-
-    // Reset per-session counters at session start.
-    // NOTE: we deliberately do NOT clear iris/head baselines here — if
-    // pre-session calibration already locked them in, we want to keep them.
-    // They'll only be re-derived (from settle) if calibration didn't complete.
-    settleIrisSamplesRef.current = [];
-    settleHeadSamplesRef.current = [];
-    blinkInCurrentSecondRef.current = false;
-    currentGazeStreakRef.current = 0;
-    longestGazeRef.current = 0;
-    totalStillnessRef.current = 0;
-    gazeSamplesRef.current = [];
-    blinksDuringGazeRef.current = 0;
-    gazeSecondsRef.current = 0;
-    setDebugGazeStreak(0);
-    setDebugLongestGaze(0);
-    setDebugTotalStillness(0);
-    setDebugIrisDrift(null);
-    setDebugHeadDrift(null);
-    setDebugIrisOk(true);
-    setDebugHeadOk(true);
-    // If pre-session baseline is set, debug flag stays true; otherwise it
-    // will flip true once settle calibration completes.
-    setDebugIrisBaselineSet(irisBaselineRef.current !== null);
 
     // Fresh run: clear completion bookkeeping from any previous attempt.
     elapsedAtEndRef.current = 0;
     completedRecordRef.current = null;
 
-    // Keep the display awake for the full session — a laptop dimming the
-    // screen mid-gaze kills both the visual and the camera.
-    try {
-      wakeLockRef.current = (await navigator.wakeLock?.request("screen")) ?? null;
-    } catch {
-      // Wake lock unsupported or denied — session still works.
-    }
-
     setIsRunning(true);
+    startingRef.current = false;
     await audioRef.current.playStartGong(settings);
   };
 
@@ -1557,7 +1361,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       ? BODY_REGION_LABELS[currentPhase.bodyRegion]
       : "";
 
-  const primaryInstruction = calibratingTrial ? (trialReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your laptop at eye level." : sessionComplete
+  const primaryInstruction = positioning ? (setupHint ?? "Looks good.")
+    : aligning ? (setupReady ? "Ready" : "Look at the flame.") : !isRunning && !sessionComplete ? "Place your laptop at eye level." : sessionComplete
     ? ""
     : isBodyPhase || isGazePhase || isEyesClosedPhase || isIntegratePhase
     ? ""
@@ -1671,12 +1476,6 @@ export default function SessionPage({ accountId }: { accountId: string }) {
         return nextDisplayed;
       });
 
-      setMetrics((previous) => ({
-        ...previous,
-        attentionScore: Math.round(rawAttentionEstimate),
-        blinkCount: blinkCountLive,
-      }));
-
       setAvgDrift(Number((closureBurdenPercent / 100).toFixed(2)));
       setAvgRecovery(
         Number((Math.max(0, 100 - validSignalCoveragePercent) / 100).toFixed(2))
@@ -1733,62 +1532,15 @@ export default function SessionPage({ accountId }: { accountId: string }) {
       >
         {trial && (isRunning || sessionComplete) && <SessionGazeReadout trial={trial} finished={showSummary} />}
         {showSummary ? (
-          <ClosingScreen saved={saved} allowNote={!trial} onDone={handleDone} />
+          <ClosingScreen saved={saved} allowNote={!trial && elapsedSeconds >= MIN_SAVED_SECONDS} onDone={handleDone} />
         ) : (
           <>
-            {/* TEMP testing scrubber — pinned to the bottom of the viewport so
-                any phase can be reached instantly while tuning. Remove before
-                sharing with testers. */}
-            <div
-              style={{
-                position: "fixed",
-                bottom: 0,
-                left: 0,
-                right: 0,
-                zIndex: 60,
-                padding: "8px 16px calc(8px + env(safe-area-inset-bottom))",
-                background: "rgba(8, 6, 4, 0.78)",
-                backdropFilter: "blur(6px)",
-                borderTop: "1px solid rgba(255,179,71,0.18)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  fontSize: "11px",
-                  color: "rgba(255,255,255,0.5)",
-                  marginBottom: "4px",
-                  fontFamily: "monospace",
-                }}
-              >
-                <span>
-                  {Math.floor(elapsedSeconds / 60)}:
-                  {String(elapsedSeconds % 60).padStart(2, "0")}
-                </span>
-
-                <span>
-                  {Math.floor(totalDuration / 60)}:
-                  {String(totalDuration % 60).padStart(2, "0")}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={totalDuration}
-                value={elapsedSeconds}
-                aria-label="Session position"
-                onChange={(e) => scrubToElapsed(Number(e.target.value))}
-                style={{ width: "100%", accentColor: "#ffb347", cursor: "pointer" }}
-              />
-            </div>
-
             {/* In-session controls: pause + end-early, centred at the bottom. */}
             {isRunning && (
               <div
                 style={{
                   position: "fixed",
-                  bottom: "calc(86px + env(safe-area-inset-bottom))",
+                  bottom: "calc(24px + env(safe-area-inset-bottom))",
                   right: "calc(24px + env(safe-area-inset-right))",
                   zIndex: 45,
                   display: "flex",
@@ -1884,64 +1636,6 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                 >
                   paused
                 </div>
-              </div>
-            )}
-
-            {(cameraStream || cameraState === "requesting") && (
-              <div
-                style={{
-                  position: "fixed",
-                  top: "calc(18px + env(safe-area-inset-top))",
-                  right: "calc(18px + env(safe-area-inset-right))",
-                  width: "clamp(110px, 22vw, 180px)",
-                  borderRadius: "14px",
-                  overflow: "hidden",
-                  border: "1px solid rgba(255,179,71,0.18)",
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.32)",
-                  zIndex: 40,
-                  ...(isRunning && !isDebugMode ? { width: 1, height: 1, pointerEvents: "none" as const } : {}),
-                  opacity: isRunning && !isDebugMode ? 0.01 : cameraError ? 0.45 : 0.78,
-                  transition: "opacity 0.4s ease",
-                }}
-              >
-                <video
-                  ref={sessionVideoRef}
-                  aria-hidden={isRunning && !isDebugMode}
-                  autoPlay
-                  muted
-                  playsInline
-                  style={{
-                    width: "100%",
-                    display: "block",
-                    transform: "scaleX(-1)",
-                    background: "#111",
-                  }}
-                />
-                {/* Debug stats are kept behind ?debug=true only — pre-session
-                    users see a clean preview, not a developer panel. */}
-                {isRunning && isDebugMode && (
-                  <div
-                    style={{
-                      padding: "8px 10px",
-                      fontSize: "11px",
-                      color: "#F5E9DA",
-                      textAlign: "left",
-                      lineHeight: 1.45,
-                      fontFamily: "monospace",
-                    }}
-                  >
-                    <div>Camera: {cameraState}</div>
-                    <div>Face: {faceStatus}</div>
-                    {faceSnapshot?.facePresent && (
-                      <div>
-                        Conf: {Math.round(faceSnapshot.confidence * 100)}%
-                        {faceSnapshot.centered ? " • centered" : " • off"}
-                      </div>
-                    )}
-                    <div>Eyes: {eyeStatus}</div>
-                    {eyeSnapshot?.facePresent && <div>Blinks: {blinkCountLive}</div>}
-                  </div>
-                )}
               </div>
             )}
 
@@ -2111,6 +1805,46 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     justifyContent: "center",
                   }}
                 >
+                  {/* The camera view. Shown as a mirror while getting into
+                      position, then faded out and kept at one pixel: browsers
+                      only deliver frames for a video that is on the page. */}
+                  {(cameraStream || cameraState === "requesting") && (
+                    <div className={`session-mirror session-mirror--${
+                      positioning ? "position" : isRunning && isDebugMode ? "debug" : "hidden"
+                    }${positioning && setupHint === null ? " session-mirror--good" : ""}`}>
+                      <div className="session-mirror__glass">
+                        <video ref={sessionVideoRef} aria-label="Your camera" aria-hidden={!positioning}
+                          autoPlay muted playsInline />
+                        <span className="session-mirror__outline" aria-hidden />
+                      </div>
+                      {/* Debug stats are kept behind ?debug=true only — pre-session
+                          users see a clean preview, not a developer panel. */}
+                      {isRunning && isDebugMode && (
+                        <div
+                          style={{
+                            padding: "8px 10px",
+                            fontSize: "11px",
+                            color: "#F5E9DA",
+                            textAlign: "left",
+                            lineHeight: 1.45,
+                            fontFamily: "monospace",
+                          }}
+                        >
+                          <div>Camera: {cameraState}</div>
+                          <div>Face: {faceStatus}</div>
+                          {faceSnapshot?.facePresent && (
+                            <div>
+                              Conf: {Math.round(faceSnapshot.confidence * 100)}%
+                              {faceSnapshot.centered ? " • centered" : " • off"}
+                            </div>
+                          )}
+                          <div>Eyes: {eyeStatus}</div>
+                          {eyeSnapshot?.facePresent && <div>Blinks: {blinkCountLive}</div>}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Single opacity transition, no nested FadeWrapper — otherwise
                       the wrapper's own opacity animation multiplies with this
                       one on breath→gaze and gaze→integrate, making the bloom
@@ -2166,9 +1900,9 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                       <GazeFlame
                         round={flameRound}
                         active={showDiya}
-                        paused={isPaused || (!isRunning && !calibratingTrial)}
+                        paused={isPaused || (!isRunning && !aligning)}
                         elapsedSec={(currentPhase?.durationSec ?? 0) - phaseSecondsLeft}
-                        loop={calibratingTrial}
+                        loop={aligning}
                       />
                     </div>
                   </div>
@@ -2196,7 +1930,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     />
                   </FadeWrapper>
 
-                  <FadeWrapper active={!calibratingTrial && (isSettlePhase || isIntegratePhase)} style={ABSOLUTE_CENTER_LAYER}>
+                  <FadeWrapper active={!inSetup && (isSettlePhase || isIntegratePhase)} style={ABSOLUTE_CENTER_LAYER}>
                     <SettleHalo />
                   </FadeWrapper>
 
@@ -2274,30 +2008,32 @@ export default function SessionPage({ accountId }: { accountId: string }) {
               )}
 
               {!isRunning && !sessionComplete && (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "20px" }}>
-                  {/* Quiet calibration status in the app's voice. */}
-                  {cameraStream && !trial && (
-                    <div
-                      style={{
-                        fontSize: "12px",
-                        fontFamily: '"Mukta", "DM Sans", sans-serif',
-                        fontWeight: 300,
-                        letterSpacing: "normal",
-                        paddingLeft: 0,
-                        textTransform: "lowercase",
-                        color:
-                          baselineStatus === "ready"
-                            ? "rgba(255, 200, 130, 0.75)"
-                            : "rgba(217, 203, 184, 0.45)",
-                        transition: "color 0.4s ease",
-                      }}
-                    >
-                      {baselineStatus === "ready"
-                        ? "Ready"
-                        : baselineStatus === "calibrating"
-                        ? "Look at the flame."
-                        : "Face the camera."}
-                    </div>
+                // With the flame up, the controls leave the layout so it sits
+                // exactly where it will during the rounds.
+                <div className={`session-start${aligning ? " session-start--flame" : ""}`}>
+                  {positioning && (
+                    <button type="button" className="session-setup-link" onClick={() => setSetupStep("flame")}>
+                      Continue
+                    </button>
+                  )}
+                  {aligning && (
+                    <>
+                      {setupSlow && <small role="status">{trial
+                        ? "Hold still and keep looking at the flame, or check your position."
+                        : "Hold still and keep looking at the flame, or just begin."}</small>}
+                      <button type="button" className="session-setup-link" onClick={() => {
+                        activeRecorder.recalibrate();
+                        setGazeReady(false);
+                        setTrialReady(false);
+                        setSetupHint("Getting the camera ready…");
+                        setSetupStep("position");
+                      }}>
+                        Check my position
+                      </button>
+                    </>
+                  )}
+                  {cameraStream && trackerFailed && !trial && (
+                    <small role="status">Gaze tracking couldn’t load. You can still begin; this sit won’t be measured.</small>
                   )}
 
                   {!cameraStream && !trial && (
@@ -2310,7 +2046,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     </div>
                   )}
 
-                  <label className="session-trial-toggle">
+                  {!aligning && <label className="session-trial-toggle">
                     <input type="checkbox" checked={!!trial} disabled={cameraState === "requesting"}
                       onChange={e => {
                         setTrialReady(false);
@@ -2322,8 +2058,8 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                           disableCamera();
                         }
                       }} /> Gaze test
-                  </label>
-                  {trial && <small>{cameraError || (eyeStatus === "error" ? "Tracker could not load. Try again or turn off Gaze test."
+                  </label>}
+                  {trial && !aligning && <small>{cameraError || (eyeStatus === "error" ? "Tracker could not load. Try again or turn off Gaze test."
                     : !("requestVideoFrameCallback" in HTMLVideoElement.prototype) ? "Use a current desktop browser to test gaze."
                     : "Test rounds stay in this tab. Turn off Gaze test to begin an ordinary sit.")}</small>}
                   <button
@@ -2334,28 +2070,9 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                     Begin
                   </button>
 
-                  {cameraStream && !trial && (
-                    <button
-                      onClick={disableCamera}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        fontSize: "12px",
-                        letterSpacing: "0.08em",
-                        textTransform: "lowercase",
-                        color: "rgba(217, 203, 184, 0.4)",
-                        fontFamily: "inherit",
-                        cursor: "pointer",
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.color = "rgba(217, 203, 184, 0.7)";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.color = "rgba(217, 203, 184, 0.4)";
-                      }}
-                    >
-                      disconnect camera
+                  {cameraStream && !trial && !aligning && (
+                    <button type="button" className="session-setup-link" onClick={disableCamera}>
+                      Turn off camera
                     </button>
                   )}
                 </div>
@@ -2367,6 +2084,7 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                 width: "100%",
                 maxWidth: "760px",
                 paddingTop: "10px",
+                visibility: aligning ? "hidden" : undefined,
               }}
             >
               <div
@@ -2430,30 +2148,24 @@ export default function SessionPage({ accountId }: { accountId: string }) {
                   </div>
                   {/* Gaze tracking debug stats */}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "rgba(255,179,71,0.7)", marginTop: "8px", fontFamily: "monospace" }}>
-                    <span>streak: {debugGazeStreak}s</span>
-                    <span>longest: {debugLongestGaze}s</span>
-                    <span>stillness: {debugTotalStillness}s</span>
-                    <span style={{ color: debugIrisBaselineSet ? "rgba(180,220,160,0.7)" : "rgba(255,255,255,0.3)" }}>
-                      baseline: {debugIrisBaselineSet ? "set" : "—"}
-                    </span>
+                    <span>streak: {debugGaze.summary?.streak ?? 0}s</span>
+                    <span>longest: {debugGaze.summary?.longest ?? 0}s</span>
+                    <span>stillness: {debugGaze.summary?.total ?? 0}s</span>
+                    <span>readable: {debugGaze.summary?.readable ?? 0}s</span>
+                    <span>blinks: {debugGaze.summary?.blinks ?? 0}</span>
                   </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: debugIrisOk ? "rgba(180,220,160,0.6)" : "rgba(255,140,140,0.85)", marginTop: "2px", fontFamily: "monospace" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "rgba(180,220,160,0.6)", marginTop: "2px", fontFamily: "monospace" }}>
                     <span>
-                      iris: {debugIrisDrift
-                        ? `dx=${debugIrisDrift.dx >= 0 ? "+" : ""}${debugIrisDrift.dx.toFixed(3)}  dy=${debugIrisDrift.dy >= 0 ? "+" : ""}${debugIrisDrift.dy.toFixed(3)}`
-                        : "—"}
+                      iris: {debugGaze.drift
+                        ? `dx=${debugGaze.drift.dx.toFixed(3)} dy=${debugGaze.drift.dy.toFixed(3)}`
+                        : "—"} (±{IRIS_TOLERANCE.toFixed(3)})
                     </span>
-                    <span>tol: ±{IRIS_TOLERANCE.toFixed(3)}</span>
-                    <span>{debugIrisOk ? "ok" : "DRIFT"}</span>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: debugHeadOk ? "rgba(180,220,160,0.6)" : "rgba(255,140,140,0.85)", marginTop: "2px", fontFamily: "monospace" }}>
                     <span>
-                      head: {debugHeadDrift
-                        ? `yaw=${(debugHeadDrift.dyaw * 180 / Math.PI).toFixed(1)}° pitch=${(debugHeadDrift.dpitch * 180 / Math.PI).toFixed(1)}° roll=${(debugHeadDrift.droll * 180 / Math.PI).toFixed(1)}°`
-                        : "—"}
+                      head: {debugGaze.drift
+                        ? [debugGaze.drift.dyaw, debugGaze.drift.dpitch, debugGaze.drift.droll]
+                            .map(a => `${(a * 180 / Math.PI).toFixed(1)}°`).join(" / ")
+                        : "—"} (±{(HEAD_TOLERANCE * 180 / Math.PI).toFixed(1)}°)
                     </span>
-                    <span>tol: ±{(HEAD_TOLERANCE_RAD * 180 / Math.PI).toFixed(1)}°</span>
-                    <span>{debugHeadOk ? "ok" : "ROT"}</span>
                   </div>
                 </div>
               )}
