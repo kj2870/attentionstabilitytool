@@ -3,7 +3,8 @@
 // 33-48 point past technique toward the self. Sources are the contemplative
 // traditions behind trataka — Yoga Sutras, Gita, Upanishads, Zen, Vedanta.
 // Each must make sense alone, to someone who has never read the source.
-// "after" marks our own plain wording; "attributed to" marks an unverified origin.
+// "after" marks our own plain wording of a passage; anything else is quoted.
+// Don't add popular quotes without a findable source: many are misattributed.
 export type DailyQuote = {
   text: string;
   source: string;
@@ -13,19 +14,19 @@ export const DAILY_QUOTES: DailyQuote[] = [
   // --- Days 1-16: grounding the practice -----------------------------------
   {
     text: "Yoga is the stilling of the fluctuations of the mind.",
-    source: "Patanjali, Yoga Sutras 1.2",
+    source: "after Patanjali, Yoga Sutras 1.2",
   },
   {
     text: "Practice becomes firmly grounded when attended to for a long time, without break, and with devotion.",
-    source: "Patanjali, Yoga Sutras 1.14",
+    source: "after Patanjali, Yoga Sutras 1.14",
   },
   {
     text: "As a lamp in a windless place does not flicker, so is the disciplined mind of one absorbed in the self.",
-    source: "Bhagavad Gita 6.19",
+    source: "after Bhagavad Gita 6.19",
   },
   {
     text: "The mind is restless and hard to curb, but by practice and dispassion it can be held.",
-    source: "Bhagavad Gita 6.35",
+    source: "after Bhagavad Gita 6.35",
   },
   {
     text: "Muddy water, let stand, becomes clear.",
@@ -61,15 +62,15 @@ export const DAILY_QUOTES: DailyQuote[] = [
   },
   {
     text: "Lift yourself by yourself. You alone are your friend; you alone are your enemy.",
-    source: "Bhagavad Gita 6.5",
+    source: "after Bhagavad Gita 6.5",
   },
   {
     text: "All that we are is the result of what we have thought.",
-    source: "Dhammapada, verse 1",
+    source: "Dhammapada, verse 1 · Max Müller translation",
   },
   {
     text: "Take up one idea. Make that one idea your life. Let the brain, muscles, nerves, every part of your body be full of that idea.",
-    source: "Swami Vivekananda",
+    source: "Swami Vivekananda, Raja Yoga (shortened)",
   },
   {
     text: "Sitting quietly, doing nothing, spring comes, and the grass grows by itself.",
@@ -79,15 +80,15 @@ export const DAILY_QUOTES: DailyQuote[] = [
   // --- Days 17-32: deepening -----------------------------------------------
   {
     text: "Yoga is evenness of mind.",
-    source: "Bhagavad Gita 2.48",
+    source: "after Bhagavad Gita 2.48",
   },
   {
-    text: "Better than a thousand hollow words is one word that brings peace.",
-    source: "Dhammapada, verse 100",
+    text: "One word that brings peace is better than a thousand empty ones.",
+    source: "after Dhammapada, verse 100",
   },
   {
     text: "Though one should conquer a thousand men a thousand times, the one who conquers himself is the greater victor.",
-    source: "Dhammapada, verse 103",
+    source: "after Dhammapada, verse 103",
   },
   {
     text: "Rest a steady gaze on one small point, with the whole mind gathered there.",
@@ -114,8 +115,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Thich Nhat Hanh",
   },
   {
-    text: "Wherever you stand, that is the entry point.",
-    source: "after Kabir",
+    text: "You must make the effort yourself. The teachers only point the way.",
+    source: "after Dhammapada, verse 276",
   },
   {
     text: "As an archer straightens an arrow, the wise straighten the trembling, unsteady mind.",
@@ -123,45 +124,45 @@ export const DAILY_QUOTES: DailyQuote[] = [
   },
   {
     text: "When the five senses are stilled, when the mind is stilled, when the intellect is stilled — that, say the wise, is the highest state.",
-    source: "Katha Upanishad 2.3.10",
+    source: "after Katha Upanishad 2.3.10",
   },
   {
-    text: "If you cannot find the truth right where you are, where else do you expect to find it?",
-    source: "attributed to Dogen",
+    text: "As a tortoise draws in its limbs, the wise draw their senses in from the world.",
+    source: "after Bhagavad Gita 2.58",
   },
   {
     text: "To study the self is to forget the self. To forget the self is to be awakened by all things.",
-    source: "Dogen, Genjokoan",
+    source: "after Dogen, Genjokoan",
   },
   {
-    text: "Meditation is not a means to an end. It is both the means and the end.",
-    source: "Jiddu Krishnamurti",
+    text: "With meditation, wisdom grows. Without it, wisdom fades.",
+    source: "after Dhammapada, verse 282",
   },
   {
-    text: "The ability to observe without evaluating is the highest form of intelligence.",
-    source: "attributed to Jiddu Krishnamurti",
+    text: "What the eye cannot see, but by which the eye sees: know that as the true self.",
+    source: "after Kena Upanishad 1.7",
   },
 
   // --- Days 33-48: pointing inward -----------------------------------------
   {
     text: "The mind is only a bundle of thoughts, and the thoughts have their root in the thought 'I'.",
-    source: "Ramana Maharshi",
+    source: "after Ramana Maharshi, Upadesa Saram 18",
   },
   {
-    text: "Your own self-realization is the greatest service you can render the world.",
-    source: "Ramana Maharshi",
+    text: "One who is steady in practice sees the self in all beings, and all beings in the self.",
+    source: "after Bhagavad Gita 6.29",
   },
   {
-    text: "The mind creates the abyss, the heart crosses it.",
-    source: "Nisargadatta Maharaj",
+    text: "By its light, everything else is lit.",
+    source: "after Katha Upanishad 2.2.15",
   },
   {
-    text: "Wisdom tells me I am nothing. Love tells me I am everything. Between the two, my life flows.",
-    source: "Nisargadatta Maharaj",
+    text: "Become completely empty. Keep perfectly still.",
+    source: "after Lao Tzu, Tao Te Ching 16",
   },
   {
     text: "You are pure awareness, the witness of all things.",
-    source: "Ashtavakra Gita 1.3",
+    source: "after Ashtavakra Gita 1.3",
   },
   {
     text: "The finest essence, the self of everything that is: you are that.",
@@ -173,23 +174,23 @@ export const DAILY_QUOTES: DailyQuote[] = [
   },
   {
     text: "At this moment, what is there to seek?",
-    source: "after Hakuin",
+    source: "after Hakuin, Song of Zazen",
   },
   {
-    text: "The affairs of the world will go on forever. Do not delay the practice of meditation.",
-    source: "Milarepa",
+    text: "Better than a hundred restless years is one day lived in wisdom and meditation.",
+    source: "after Dhammapada, verse 111",
   },
   {
-    text: "All the joy the world contains has come through wishing happiness for others.",
-    source: "Shantideva, Bodhicharyavatara 8.129",
+    text: "All the happiness in the world comes from wishing others happy.",
+    source: "after Shantideva, Bodhicharyavatara 8.129",
   },
   {
     text: "The winds of grace are always blowing; it is for us to raise our sails.",
-    source: "Sri Ramakrishna",
+    source: "after Sri Ramakrishna",
   },
   {
     text: "Faith is the bird that feels the light and sings when the dawn is still dark.",
-    source: "Rabindranath Tagore",
+    source: "Rabindranath Tagore, Fireflies",
   },
   {
     text: "What is soft is strong: water wears away the hardest stone.",
@@ -200,8 +201,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "after Brihadaranyaka Upanishad 1.3.28",
   },
   {
-    text: "The whole moon and the entire sky are reflected in one dewdrop on the grass.",
-    source: "Dogen",
+    text: "The whole moon and sky are held in a single drop of dew.",
+    source: "after Dogen, Genjokoan",
   },
   {
     text: "By the light of the self, as by a lamp, one sees what is real.",
