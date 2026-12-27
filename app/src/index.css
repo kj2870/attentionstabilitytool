@@ -348,6 +348,11 @@ nav a:active {
   }
 }
 
+/* Room for a thumb wherever the screen is touched. */
+@media (pointer: coarse) {
+  header nav a { padding: 12px 0 3px; margin-bottom: 8px; }
+}
+
 /* Phones: the same nav, tightened so all five links fit on one line. */
 @media (max-width: 480px) {
   header .page-shell { padding: 0 clamp(10px, 4vw, 16px) !important; }
@@ -512,6 +517,7 @@ button.button-outline:not(:disabled):active {
   text-decoration: none;
 }
 
+@media (pointer: coarse) { .science-citation { padding-block: 10px; } }
 .science-citation:hover { text-decoration: underline; text-underline-offset: .16em; }
 .science-citation:focus-visible { outline: 2px solid #edcf9e; outline-offset: 3px; }
 
