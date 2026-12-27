@@ -23,6 +23,7 @@ import {
 } from "../lib/sessionScript";
 import {
   getMandalaDay,
+  getPracticeDays,
   loadHistory,
   saveSession,
   saveSessionNote,
@@ -465,7 +466,7 @@ function ClosingScreen({ allowNote, saved, onDone }: {
   onDone: (note: string) => void;
 }) {
   const [day] = useState(() => getMandalaDay(loadHistory()));
-  const [quote] = useState(() => getQuoteForDay(Math.max(1, day)));
+  const [quote] = useState(() => getQuoteForDay(Math.max(1, getPracticeDays())));
   const [note, setNote] = useState("");
   return (
     <section className="session-closing" aria-label="Session complete">

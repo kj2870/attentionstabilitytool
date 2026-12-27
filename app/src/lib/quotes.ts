@@ -53,8 +53,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Thich Nhat Hanh",
   },
   {
-    text: "As waters enter the ocean, which remains full and unmoved, so desires enter one who attains peace, unlike one who longs for them.",
-    source: "Bhagavad Gita 2.70",
+    text: "Little by little, with patience and determination, let the mind come to rest in the Self.",
+    source: "Bhagavad Gita 6.25",
   },
   {
     text: "As a solid rock is not shaken by the wind, wise people falter not amidst blame and praise.",
@@ -99,8 +99,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Patanjali, Yoga Sutras 3.1",
   },
   {
-    text: "Then the seer abides in its own true nature.",
-    source: "Patanjali, Yoga Sutras 1.3",
+    text: "Meditation is the uninterrupted flow of attention toward a single object.",
+    source: "Patanjali, Yoga Sutras 3.2",
   },
   {
     text: "Whenever the restless and unsteady mind wanders, withdraw it and bring it back to the Self.",
@@ -139,8 +139,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dhammapada 282",
   },
   {
-    text: "That which the eye cannot see, but by which the eye sees — know that alone as Brahman.",
-    source: "Kena Upanishad 1.7",
+    text: "Two birds share the same tree. One tastes its sweet fruit, while the other silently watches.",
+    source: "Mundaka Upanishad 3.1.1",
   },
 
   // --- Days 33-48: pointing inward -----------------------------------------
@@ -153,24 +153,24 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Bhagavad Gita 6.29",
   },
   {
-    text: "Everything shines after that which shines. By its light, all this is illuminated.",
-    source: "Katha Upanishad 2.2.15",
+    text: "The mind becomes steady by contemplating an inner light free from sorrow.",
+    source: "Patanjali, Yoga Sutras 1.36",
   },
   {
     text: "Attain the utmost emptiness. Hold firmly to stillness.",
     source: "Lao Tzu, Tao Te Ching 16",
   },
   {
-    text: "For liberation, know yourself as consciousness, the witness of earth, water, fire, air and space.",
-    source: "Ashtavakra Gita 1.3",
+    text: "See yourself as distinct from the body and rest in awareness. Even now, you can be happy, peaceful and free.",
+    source: "Ashtavakra Gita 1.4",
   },
   {
     text: "That subtle essence is the Self of all that exists. That is truth. That is the Self. You are that.",
     source: "Chandogya Upanishad 6.8.7",
   },
   {
-    text: "Be your own island, your own refuge. Let the Dhamma be your island and your refuge.",
-    source: "The Buddha, Mahaparinibbana Sutta",
+    text: "If you hold yourself dear, watch over yourself with care.",
+    source: "Dhammapada 157",
   },
   {
     text: "Truly, is anything missing now?",
@@ -181,8 +181,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dhammapada 111",
   },
   {
-    text: "All the happiness in the world arises from wishing happiness for others. All its suffering arises from wishing happiness for oneself alone.",
-    source: "Shantideva, Bodhicharyavatara 8.129",
+    text: "As a mother protects her only child with her life, cultivate a boundless love for all beings.",
+    source: "The Buddha, Karaniya Metta Sutta (Sutta Nipata 1.8)",
   },
   {
     text: "The winds of grace are always blowing, but you have to raise your sail.",
@@ -205,8 +205,8 @@ export const DAILY_QUOTES: DailyQuote[] = [
     source: "Dogen, Genjokoan",
   },
   {
-    text: "Through the lamp-like illumination of the Self, the yogi realizes the eternal reality of Brahman and becomes free from all bondage.",
-    source: "Shvetashvatara Upanishad 2.15",
+    text: "Just as a deep lake is clear and still, the wise become peaceful upon hearing the teachings.",
+    source: "Dhammapada 82",
   },
 ];
 
