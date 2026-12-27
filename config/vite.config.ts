@@ -49,9 +49,11 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the diya video and the ambient/transition audio so the
+        // Precache the diya videos and the ambient/transition audio so the
         // session works offline and doesn't redownload on each visit.
         globPatterns: ["**/*.{js,css,html,svg,png,ico,mp4,mp3,woff,woff2}"],
+        // Replaced by diya-round-1..3.mp4; kept in public as a backup only.
+        globIgnores: ["**/node_modules/**/*", "diya-session.mp4"],
         // Fire ambience is the largest precached asset (~7MB) — bump the cap.
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         // Don't cache MediaPipe WASM/model — they're large and update separately.
